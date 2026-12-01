@@ -20,4 +20,19 @@ async function apiRequest(path, options = {}) {
 
 window.LedgerApi = {
   health: () => apiRequest('/api/health'),
+  me: () => apiRequest('/api/auth/me'),
+  login: (payload) =>
+    apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  register: (payload) =>
+    apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  logout: () =>
+    apiRequest('/api/auth/logout', {
+      method: 'POST',
+    }),
 };

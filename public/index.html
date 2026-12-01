@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LedgerHub — Student Personal & Shared Finance</title>
+  <title>LedgerHub — Student Personal &amp; Shared Finance</title>
   <link rel="stylesheet" href="/css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <script src="/js/api.js" defer></script>
@@ -12,17 +12,82 @@
 <body>
   <header class="app-header">
     <div class="container header-inner">
-      <h1 class="brand">LedgerHub</h1>
-      <span id="health-badge" class="badge badge-pending">Connecting...</span>
+      <div class="brand-group">
+        <h1 class="brand">LedgerHub</h1>
+        <span id="health-badge" class="badge badge-pending">Connecting...</span>
+      </div>
+      <div id="user-bar" class="user-bar hidden">
+        <span id="user-display" class="user-name"></span>
+        <button id="logout-btn" type="button" class="btn btn-secondary btn-sm">Log Out</button>
+      </div>
     </div>
   </header>
 
   <main class="container main-content">
-    <section class="card">
-      <h2>Project Scaffold Ready</h2>
-      <p class="muted">
-        LedgerHub frontend and Express + SQLite backend are wired and ready for feature modules.
-      </p>
+    <section id="auth-view" class="auth-shell">
+      <div class="card auth-card">
+        <div class="tab-row" role="tablist">
+          <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true">Log In</button>
+          <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false">Create Account</button>
+        </div>
+
+        <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+
+        <form id="login-form" class="form-stack">
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" required placeholder="you@university.edu" />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" />
+          </div>
+          <button type="submit" class="btn btn-primary">Log In</button>
+        </form>
+
+        <form id="register-form" class="form-stack hidden">
+          <div class="field">
+            <label for="register-name">Full Name</label>
+            <input id="register-name" name="name" type="text" autocomplete="name" required placeholder="Alex Rivera" />
+          </div>
+          <div class="field">
+            <label for="register-email">Email</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" required placeholder="you@university.edu" />
+          </div>
+          <div class="field">
+            <label for="register-password">Password</label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="Minimum 8 characters" />
+          </div>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="dashboard-view" class="hidden">
+      <div class="dashboard-header">
+        <div>
+          <h2>Welcome back, <span id="welcome-name"></span></h2>
+          <p class="muted">Authentication is live. Next modules plug directly into this dashboard.</p>
+        </div>
+      </div>
+
+      <div class="grid-cards">
+        <article class="card">
+          <h3>Personal Budget</h3>
+          <p class="kpi tabular-nums">$0.00 <span class="kpi-sub">/ not set</span></p>
+          <span class="badge badge-pending">Next: Module 2</span>
+        </article>
+        <article class="card">
+          <h3>Group Net Balance</h3>
+          <p class="kpi tabular-nums">$0.00</p>
+          <span class="badge badge-pending">Next: Modules 3 &amp; 4</span>
+        </article>
+        <article class="card">
+          <h3>Informal Loans</h3>
+          <p class="kpi tabular-nums">0 active</p>
+          <span class="badge badge-pending">Next: Module 5</span>
+        </article>
+      </div>
     </section>
   </main>
 </body>

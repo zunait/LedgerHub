@@ -12,8 +12,12 @@ function parseCookies(cookieHeader = '') {
     const idx = part.indexOf('=');
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
-    const val = decodeURIComponent(part.slice(idx + 1).trim());
-    cookies[key] = val;
+    const rawVal = part.slice(idx + 1).trim();
+    try {
+      cookies[key] = decodeURIComponent(rawVal);
+    } catch {
+      cookies[key] = rawVal;
+    }
   }
   return cookies;
 }
@@ -38,7 +42,12 @@ function requireAuth(req, res, next) {
     )
     .get(sid);
 
-  if (!row || new Date(row.expires_at) <= new Date()) {
+  if (!row) {
+    return res.status(401).json({ error: 'Invalid or expired session' });
+  }
+
+  if (new Date(row.expires_at) <= new Date()) {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(sid);
     return res.status(401).json({ error: 'Invalid or expired session' });
   }
 
