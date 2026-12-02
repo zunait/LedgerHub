@@ -14,15 +14,12 @@
   ];
 
   const CHART_PALETTE = [
-    '#2563EB', // --accent-primary
-    '#059669', // --positive
-    '#D97706', // --warning
-    '#DC2626', // --negative
-    '#64748B', // muted slate
-    '#94A3B8', // lighter slate
-    '#3B82F6',
-    '#10B981',
-    '#475569',
+    '#1E293B',
+    '#2563EB',
+    '#059669',
+    '#D97706',
+    '#64748B',
+    '#94A3B8',
   ];
 
   let categoryChart = null;
@@ -104,6 +101,26 @@
     return /authentication required|unauthorized|session expired|not authenticated/i.test(
       err.message || ''
     );
+  }
+
+  function createHeaderLink(label, onClick) {
+    const { el } = window.LedgerUtils;
+    const btn = el('button', {
+      type: 'button',
+      className: 'link-action',
+      textContent: label,
+    });
+    btn.style.background = 'none';
+    btn.style.border = 'none';
+    btn.style.padding = '2px 0';
+    btn.style.color = 'var(--accent-primary, #2563EB)';
+    btn.style.font = 'inherit';
+    btn.style.fontSize = '0.8125rem';
+    btn.style.fontWeight = '500';
+    btn.style.cursor = 'pointer';
+    btn.style.whiteSpace = 'nowrap';
+    btn.addEventListener('click', onClick);
+    return btn;
   }
 
   function openQuickAddExpenseDialog(ctx) {
@@ -252,7 +269,7 @@
     amountInput.focus();
   }
 
-  function buildBudgetCard(budget, ctx) {
+  function buildBudgetCell(budget, ctx) {
     const { el, formatCents } = window.LedgerUtils;
     const hasLimit = budget.limit_cents !== null && budget.limit_cents !== undefined;
     const spentCents = Number(budget.spent_cents || 0);
@@ -260,26 +277,42 @@
     const percentUsed = Number(budget.percentUsed || 0);
     const warningState = budget.warningState || 'none';
 
-    const title = el('h3', { textContent: 'Monthly Budget' });
+    const label = el('span', { textContent: 'Monthly Budget' });
+    label.style.fontSize = '0.8125rem';
+    label.style.fontWeight = '600';
+    label.style.color = 'var(--text-secondary, #475569)';
+
+    const headerRow = el(
+      'div',
+      {},
+      label,
+      createHeaderLink(hasLimit ? 'Manage →' : 'Set budget →', () => ctx.navigate('personal'))
+    );
+    headerRow.style.display = 'flex';
+    headerRow.style.justifyContent = 'space-between';
+    headerRow.style.alignItems = 'center';
+    headerRow.style.gap = '8px';
 
     const kpiLine = el('p', { className: 'kpi tabular-nums' });
+    kpiLine.style.margin = '0';
     kpiLine.appendChild(document.createTextNode(formatCents(spentCents)));
     kpiLine.appendChild(
       el('span', {
         className: 'kpi-sub',
-        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' / No limit set',
+        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' spent, no limit set',
       })
     );
 
-    const card = el('article', { className: 'card' }, title, kpiLine);
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '10px';
+    const cell = el('section', { className: 'kpi-cell' }, headerRow, kpiLine);
+    cell.style.padding = '20px 24px';
+    cell.style.display = 'flex';
+    cell.style.flexDirection = 'column';
+    cell.style.gap = '10px';
 
     if (hasLimit) {
       const track = el('div', { className: 'progress-track' });
       track.style.width = '100%';
-      track.style.height = '10px';
+      track.style.height = '6px';
       track.style.borderRadius = '999px';
       track.style.backgroundColor = 'var(--bg-muted, #F1F5F9)';
       track.style.overflow = 'hidden';
@@ -301,63 +334,57 @@
       }
 
       track.appendChild(fill);
-      card.appendChild(track);
+      cell.appendChild(track);
 
       const remaining = limitCents - spentCents;
       const metaText =
         remaining >= 0
-          ? `${percentUsed}% used · ${formatCents(remaining)} remaining`
-          : `${percentUsed}% used · ${formatCents(Math.abs(remaining))} over limit`;
+          ? `${percentUsed}% used, ${formatCents(remaining)} remaining`
+          : `${formatCents(Math.abs(remaining))} over your ${formatCents(limitCents)} limit`;
       const meta = el('p', { className: 'muted tabular-nums', textContent: metaText });
       meta.style.margin = '0';
-      meta.style.fontSize = '0.875rem';
-      card.appendChild(meta);
-
-      if (warningState === 'near_limit' || warningState === 'over_limit') {
-        const isOver = warningState === 'over_limit';
-        const banner = el('div', {
-          className: isOver ? 'alert alert-error' : 'alert alert-warning',
-          textContent: isOver
-            ? `Budget exceeded (${percentUsed}% used).`
-            : `Approaching monthly limit (${percentUsed}% used).`,
-        });
-        banner.style.marginBottom = '0';
-        if (!isOver) {
-          banner.style.backgroundColor = 'var(--warning-bg, #FFFBEB)';
-          banner.style.color = 'var(--warning, #D97706)';
-          banner.style.border = '1px solid #FDE68A';
-        }
-        card.appendChild(banner);
+      meta.style.fontSize = '0.8125rem';
+      if (warningState === 'over_limit') {
+        meta.style.color = 'var(--negative, #DC2626)';
+        meta.style.fontWeight = '500';
+      } else if (warningState === 'near_limit') {
+        meta.style.color = 'var(--warning, #D97706)';
+        meta.style.fontWeight = '500';
       }
+      cell.appendChild(meta);
     } else {
       const hint = el('p', {
         className: 'muted',
-        textContent: 'Set a monthly target to track spending warnings at 80% and 100%.',
+        textContent: 'Set a limit to get 80% and 100% spending alerts.',
       });
       hint.style.margin = '0';
-      hint.style.fontSize = '0.875rem';
-      card.appendChild(hint);
+      hint.style.fontSize = '0.8125rem';
+      cell.appendChild(hint);
     }
 
-    const actionLink = el('button', {
-      type: 'button',
-      className: 'btn btn-secondary btn-sm',
-      textContent: hasLimit ? 'Manage Budget' : 'Set Budget',
-    });
-    actionLink.style.alignSelf = 'flex-start';
-    actionLink.style.marginTop = 'auto';
-    actionLink.addEventListener('click', () => ctx.navigate('personal'));
-    card.appendChild(actionLink);
-
-    return card;
+    return cell;
   }
 
-  function buildGroupNetCard(settlementsSummary, ctx) {
+  function buildGroupNetCell(settlementsSummary, ctx) {
     const { el, formatSignedCents } = window.LedgerUtils;
     const netCents = Number(settlementsSummary?.totalNetCents || 0);
     const groups = Array.isArray(settlementsSummary?.groups) ? settlementsSummary.groups : [];
 
-    const title = el('h3', { textContent: 'Group Net Balance' });
+    const label = el('span', { textContent: 'Group Net Balance' });
+    label.style.fontSize = '0.8125rem';
+    label.style.fontWeight = '600';
+    label.style.color = 'var(--text-secondary, #475569)';
+
+    const headerRow = el(
+      'div',
+      {},
+      label,
+      createHeaderLink('Groups →', () => ctx.navigate('groups'))
+    );
+    headerRow.style.display = 'flex';
+    headerRow.style.justifyContent = 'space-between';
+    headerRow.style.alignItems = 'center';
+    headerRow.style.gap = '8px';
 
     let displayText = '$0.00';
     let stateLabel = 'All settled';
@@ -374,6 +401,7 @@
     }
 
     const kpiLine = el('p', { className: 'kpi tabular-nums' });
+    kpiLine.style.margin = '0';
     const amountSpan = el('span', { textContent: displayText });
     amountSpan.style.color = colorVar;
     kpiLine.appendChild(amountSpan);
@@ -382,28 +410,20 @@
     const subText =
       groups.length > 0
         ? `Across ${groups.length} active ${groups.length === 1 ? 'group' : 'groups'}`
-        : 'Join or create a group to split bills';
+        : 'No shared groups yet';
     const sub = el('p', { className: 'muted', textContent: subText });
     sub.style.margin = '0';
-    sub.style.fontSize = '0.875rem';
+    sub.style.fontSize = '0.8125rem';
 
-    const linkBtn = el('button', {
-      type: 'button',
-      className: 'btn btn-secondary btn-sm',
-      textContent: 'Open Groups',
-    });
-    linkBtn.style.alignSelf = 'flex-start';
-    linkBtn.style.marginTop = 'auto';
-    linkBtn.addEventListener('click', () => ctx.navigate('groups'));
-
-    const card = el('article', { className: 'card' }, title, kpiLine, sub, linkBtn);
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '10px';
-    return card;
+    const cell = el('section', { className: 'kpi-cell' }, headerRow, kpiLine, sub);
+    cell.style.padding = '20px 24px';
+    cell.style.display = 'flex';
+    cell.style.flexDirection = 'column';
+    cell.style.gap = '10px';
+    return cell;
   }
 
-  function buildLoansCard(loansData, ctx) {
+  function buildLoansCell(loansData, ctx) {
     const { el, formatCents } = window.LedgerUtils;
     const summary = loansData?.summary || {};
     const activeCount = Number(summary.activeCount || 0);
@@ -411,70 +431,95 @@
     const lentCents = Number(summary.totalLentPendingCents || 0);
     const borrowedCents = Number(summary.totalBorrowedPendingCents || 0);
 
-    const headerRow = el('div', {}, el('h3', { textContent: 'Informal Loans' }));
+    const label = el('span', { textContent: 'Informal Loans' });
+    label.style.fontSize = '0.8125rem';
+    label.style.fontWeight = '600';
+    label.style.color = 'var(--text-secondary, #475569)';
+
+    const headerRow = el(
+      'div',
+      {},
+      label,
+      createHeaderLink('Loans →', () => ctx.navigate('loans'))
+    );
     headerRow.style.display = 'flex';
     headerRow.style.justifyContent = 'space-between';
     headerRow.style.alignItems = 'center';
     headerRow.style.gap = '8px';
 
+    const kpiLine = el('p', { className: 'kpi tabular-nums' });
+    kpiLine.style.margin = '0';
+    kpiLine.style.display = 'flex';
+    kpiLine.style.alignItems = 'baseline';
+    kpiLine.style.flexWrap = 'wrap';
+    kpiLine.style.gap = '8px';
+    kpiLine.appendChild(document.createTextNode(`${activeCount} active`));
+
     if (overdueCount > 0) {
-      const overduePill = el('span', {
-        className: 'badge badge-overdue',
-        textContent: `${overdueCount} overdue`,
-      });
-      overduePill.style.backgroundColor = 'var(--negative-bg, #FEF2F2)';
-      overduePill.style.color = 'var(--negative, #DC2626)';
-      headerRow.appendChild(overduePill);
+      const dot = el('span', { className: 'status-dot' });
+      dot.style.display = 'inline-block';
+      dot.style.width = '6px';
+      dot.style.height = '6px';
+      dot.style.borderRadius = '999px';
+      dot.style.backgroundColor = 'var(--negative, #DC2626)';
+
+      const overdueTag = el(
+        'span',
+        { className: 'kpi-sub' },
+        dot,
+        el('span', { textContent: `${overdueCount} overdue` })
+      );
+      overdueTag.style.display = 'inline-flex';
+      overdueTag.style.alignItems = 'center';
+      overdueTag.style.gap = '5px';
+      overdueTag.style.color = 'var(--negative, #DC2626)';
+      overdueTag.style.fontWeight = '500';
+      kpiLine.appendChild(overdueTag);
     }
 
-    const kpiLine = el('p', { className: 'kpi tabular-nums', textContent: `${activeCount} active` });
+    const totalsLine = el('p', { className: 'muted tabular-nums' });
+    totalsLine.style.margin = '0';
+    totalsLine.style.fontSize = '0.8125rem';
 
-    const totalsRow = el('div', { className: 'tabular-nums' });
-    totalsRow.style.display = 'flex';
-    totalsRow.style.flexWrap = 'wrap';
-    totalsRow.style.gap = '12px';
-    totalsRow.style.fontSize = '0.875rem';
+    const lentSpan = el('span', { textContent: `${formatCents(lentCents)} lent` });
+    if (lentCents > 0) {
+      lentSpan.style.color = 'var(--positive, #059669)';
+      lentSpan.style.fontWeight = '500';
+    }
+    const borrowedSpan = el('span', { textContent: `${formatCents(borrowedCents)} borrowed` });
+    if (borrowedCents > 0) {
+      borrowedSpan.style.color = 'var(--negative, #DC2626)';
+      borrowedSpan.style.fontWeight = '500';
+    }
 
-    const lentSpan = el('span', { textContent: `Lent: ${formatCents(lentCents)}` });
-    lentSpan.style.color = 'var(--positive, #059669)';
-    lentSpan.style.fontWeight = '600';
+    totalsLine.appendChild(lentSpan);
+    totalsLine.appendChild(document.createTextNode(', '));
+    totalsLine.appendChild(borrowedSpan);
 
-    const borrowedSpan = el('span', { textContent: `Borrowed: ${formatCents(borrowedCents)}` });
-    borrowedSpan.style.color = borrowedCents > 0 ? 'var(--negative, #DC2626)' : 'var(--text-secondary, #475569)';
-    borrowedSpan.style.fontWeight = '600';
-
-    totalsRow.appendChild(lentSpan);
-    totalsRow.appendChild(borrowedSpan);
-
-    const linkBtn = el('button', {
-      type: 'button',
-      className: 'btn btn-secondary btn-sm',
-      textContent: 'Open Loans',
-    });
-    linkBtn.style.alignSelf = 'flex-start';
-    linkBtn.style.marginTop = 'auto';
-    linkBtn.addEventListener('click', () => ctx.navigate('loans'));
-
-    const card = el('article', { className: 'card' }, headerRow, kpiLine, totalsRow, linkBtn);
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '10px';
-    return card;
+    const cell = el('section', { className: 'kpi-cell' }, headerRow, kpiLine, totalsLine);
+    cell.style.padding = '20px 24px';
+    cell.style.display = 'flex';
+    cell.style.flexDirection = 'column';
+    cell.style.gap = '10px';
+    return cell;
   }
 
   function buildEmptyState(titleText, subtitleText) {
     const { el } = window.LedgerUtils;
-    const box = el(
-      'div',
-      { className: 'empty-state' },
-      el('p', { textContent: titleText }),
-      subtitleText ? el('p', { className: 'muted', textContent: subtitleText }) : null
-    );
+    const titleEl = el('p', { textContent: titleText });
+    titleEl.style.margin = '0 0 4px 0';
+    titleEl.style.fontWeight = '500';
+    titleEl.style.color = 'var(--text-primary, #0F172A)';
+
+    const subEl = subtitleText ? el('p', { className: 'muted', textContent: subtitleText }) : null;
+    if (subEl) {
+      subEl.style.margin = '0';
+      subEl.style.fontSize = '0.875rem';
+    }
+
+    const box = el('div', { className: 'empty-state' }, titleEl, subEl);
     box.style.padding = '28px 16px';
     box.style.textAlign = 'center';
-    box.style.border = '1px dashed var(--border-strong, #CBD5E1)';
-    box.style.borderRadius = 'var(--radius-sm, 8px)';
-    box.style.backgroundColor = 'var(--bg-page, #F8FAFC)';
     return box;
   }
 
@@ -486,26 +531,29 @@
     const card = el('article', { className: 'card' });
     card.style.display = 'flex';
     card.style.flexDirection = 'column';
-    card.style.gap = '14px';
+    card.style.gap = '16px';
 
     const header = el('div', {});
     header.style.display = 'flex';
     header.style.justifyContent = 'space-between';
     header.style.alignItems = 'baseline';
-    header.appendChild(el('h3', { textContent: 'Spending by Category' }));
-    header.appendChild(
-      el('span', {
-        className: 'muted tabular-nums',
-        textContent: `Total: ${formatCents(totalCents)}`,
-      })
-    );
+    const title = el('h3', { textContent: 'Spending by Category' });
+    title.style.margin = '0';
+    const totalLabel = el('span', {
+      className: 'muted tabular-nums',
+      textContent: formatCents(totalCents),
+    });
+    totalLabel.style.fontSize = '0.875rem';
+    totalLabel.style.fontWeight = '600';
+    header.appendChild(title);
+    header.appendChild(totalLabel);
     card.appendChild(header);
 
     if (byCategory.length === 0) {
       card.appendChild(
         buildEmptyState(
-          'No expenses logged this month',
-          'Add your first personal expense to see a category breakdown.'
+          'No expenses logged yet',
+          'Add a personal expense to see your spending breakdown.'
         )
       );
       return { card, canvas: null, items: [] };
@@ -521,10 +569,7 @@
     const list = el('ul');
     list.style.listStyle = 'none';
     list.style.padding = '0';
-    list.style.margin = '4px 0 0 0';
-    list.style.display = 'flex';
-    list.style.flexDirection = 'column';
-    list.style.gap = '8px';
+    list.style.margin = '0';
 
     byCategory.forEach((item, index) => {
       const color = CHART_PALETTE[index % CHART_PALETTE.length];
@@ -532,8 +577,8 @@
 
       const dot = el('span');
       dot.style.display = 'inline-block';
-      dot.style.width = '10px';
-      dot.style.height = '10px';
+      dot.style.width = '8px';
+      dot.style.height = '8px';
       dot.style.borderRadius = '999px';
       dot.style.backgroundColor = color;
       dot.style.flexShrink = '0';
@@ -549,13 +594,18 @@
         textContent: `${formatCents(item.total_cents)} (${pct}%)`,
       });
       right.style.fontSize = '0.875rem';
-      right.style.fontWeight = '600';
+      right.style.fontWeight = '500';
+      right.style.color = 'var(--text-secondary, #475569)';
 
       const row = el('li', {}, left, right);
       row.style.display = 'flex';
       row.style.justifyContent = 'space-between';
       row.style.alignItems = 'center';
       row.style.gap = '8px';
+      row.style.padding = '8px 0';
+      if (index > 0) {
+        row.style.borderTop = '1px solid #F1F5F9';
+      }
       list.appendChild(row);
     });
 
@@ -570,26 +620,31 @@
     const card = el('article', { className: 'card' });
     card.style.display = 'flex';
     card.style.flexDirection = 'column';
-    card.style.gap = '14px';
+    card.style.gap = '16px';
 
     const header = el('div', {});
     header.style.display = 'flex';
     header.style.justifyContent = 'space-between';
     header.style.alignItems = 'baseline';
-    header.appendChild(el('h3', { textContent: 'Daily Spending This Month' }));
-    header.appendChild(
-      el('span', {
-        className: 'muted',
-        textContent: dailySeries.length > 0 ? `${dailySeries.length} active days` : '',
-      })
-    );
+    const title = el('h3', { textContent: 'Daily Spending' });
+    title.style.margin = '0';
+    const subtitle = el('span', {
+      className: 'muted',
+      textContent:
+        dailySeries.length > 0
+          ? `${dailySeries.length} ${dailySeries.length === 1 ? 'day' : 'days'} with spending`
+          : '',
+    });
+    subtitle.style.fontSize = '0.8125rem';
+    header.appendChild(title);
+    header.appendChild(subtitle);
     card.appendChild(header);
 
     if (dailySeries.length === 0) {
       card.appendChild(
         buildEmptyState(
           'No daily spending yet',
-          'Your daily spending bars will appear here once you add an expense.'
+          'Daily totals will appear once you record an expense.'
         )
       );
       return { card, canvas: null, items: [] };
@@ -624,14 +679,14 @@
               backgroundColor: colors,
               borderColor: '#FFFFFF',
               borderWidth: 2,
-              hoverOffset: 4,
+              hoverOffset: 3,
             },
           ],
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          cutout: '64%',
+          cutout: '74%',
           plugins: {
             legend: {
               display: false,
@@ -659,8 +714,8 @@
               label: 'Daily Spending',
               data: dailySeries.map((item) => item.total_cents / 100),
               backgroundColor: '#2563EB',
-              borderRadius: 6,
-              maxBarThickness: 36,
+              borderRadius: 4,
+              maxBarThickness: 24,
             },
           ],
         },
@@ -676,13 +731,16 @@
                 label(context) {
                   const item = dailySeries[context.dataIndex];
                   const cents = item ? item.total_cents : 0;
-                  return ` Spent: ${formatCents(cents)}`;
+                  return ` ${formatCents(cents)}`;
                 },
               },
             },
           },
           scales: {
             x: {
+              border: {
+                display: false,
+              },
               grid: {
                 display: false,
               },
@@ -692,8 +750,11 @@
             },
             y: {
               beginAtZero: true,
+              border: {
+                display: false,
+              },
               grid: {
-                color: '#E2E8F0',
+                color: '#F1F5F9',
               },
               ticks: {
                 color: '#64748B',
@@ -708,14 +769,14 @@
     }
   }
 
-  function buildRecentSpendingCard(expenses, ctx) {
+  function buildRecentSpendingSection(expenses, ctx) {
     const { el, formatCents } = window.LedgerUtils;
     const recent = Array.isArray(expenses) ? expenses.slice(0, 5) : [];
 
-    const card = el('article', { className: 'card' });
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '14px';
+    const wrapper = el('section', {});
+    wrapper.style.display = 'flex';
+    wrapper.style.flexDirection = 'column';
+    wrapper.style.gap = '10px';
 
     const header = el('div', {});
     header.style.display = 'flex';
@@ -725,85 +786,67 @@
 
     const title = el('h3', { textContent: 'Recent Spending' });
     title.style.margin = '0';
-
-    const viewAllBtn = el('button', {
-      type: 'button',
-      className: 'btn btn-secondary btn-sm',
-      textContent: 'View all',
-    });
-    viewAllBtn.addEventListener('click', () => ctx.navigate('personal'));
+    title.style.fontSize = '1rem';
 
     header.appendChild(title);
-    header.appendChild(viewAllBtn);
-    card.appendChild(header);
+    header.appendChild(createHeaderLink('View all →', () => ctx.navigate('personal')));
+    wrapper.appendChild(header);
+
+    const ledger = el('div', { className: 'ledger-list' });
 
     if (recent.length === 0) {
-      card.appendChild(
+      ledger.appendChild(
         buildEmptyState(
           'No recent personal expenses',
           'Use "+ Add Expense" above to log your first purchase.'
         )
       );
-      return card;
+      wrapper.appendChild(ledger);
+      return wrapper;
     }
 
-    const list = el('ul');
-    list.style.listStyle = 'none';
-    list.style.margin = '0';
-    list.style.padding = '0';
-
     recent.forEach((expense, idx) => {
-      const catBadge = el('span', {
-        className: 'badge',
-        textContent: expense.category,
-      });
-      catBadge.style.backgroundColor = 'var(--bg-muted, #F1F5F9)';
-      catBadge.style.color = 'var(--text-secondary, #475569)';
+      const hasNote = expense.note && expense.note.trim();
+      const titleText = hasNote ? expense.note.trim() : expense.category;
 
-      const dateSpan = el('span', {
-        className: 'muted',
-        textContent: formatDateLabel(expense.expense_date),
-      });
-      dateSpan.style.fontSize = '0.8125rem';
+      const mainLine = el('div', { textContent: titleText });
+      mainLine.style.fontWeight = '500';
+      mainLine.style.color = 'var(--text-primary, #0F172A)';
 
-      const metaLine = el('div', {}, catBadge, dateSpan);
-      metaLine.style.display = 'flex';
-      metaLine.style.flexWrap = 'wrap';
-      metaLine.style.alignItems = 'center';
-      metaLine.style.gap = '8px';
+      const metaText = hasNote
+        ? `${expense.category}, ${formatDateLabel(expense.expense_date)}`
+        : formatDateLabel(expense.expense_date);
+      const metaLine = el('div', { className: 'muted', textContent: metaText });
+      metaLine.style.fontSize = '0.8125rem';
 
-      const noteEl = el('div', {
-        textContent: expense.note ? expense.note : expense.category,
-      });
-      noteEl.style.fontWeight = '500';
-
-      const leftCol = el('div', {}, noteEl, metaLine);
+      const leftCol = el('div', {}, mainLine, metaLine);
       leftCol.style.display = 'flex';
       leftCol.style.flexDirection = 'column';
-      leftCol.style.gap = '4px';
+      leftCol.style.gap = '2px';
 
       const amountEl = el('span', {
         className: 'tabular-nums',
         textContent: formatCents(expense.amount_cents),
       });
-      amountEl.style.fontWeight = '700';
-      amountEl.style.fontSize = '1rem';
+      amountEl.style.fontWeight = '600';
+      amountEl.style.fontSize = '0.9375rem';
+      amountEl.style.color = 'var(--text-primary, #0F172A)';
 
-      const row = el('li', {}, leftCol, amountEl);
+      const row = el('div', { className: 'ledger-row' }, leftCol, amountEl);
       row.style.display = 'flex';
       row.style.justifyContent = 'space-between';
       row.style.alignItems = 'center';
       row.style.gap = '12px';
-      row.style.padding = '12px 0';
+      row.style.padding = '14px 20px';
       if (idx > 0) {
-        row.style.borderTop = '1px solid var(--border-subtle, #E2E8F0)';
+        row.style.borderTop = '1px solid #F1F5F9';
       }
 
-      list.appendChild(row);
+      ledger.appendChild(row);
     });
 
-    card.appendChild(list);
-    return card;
+    wrapper.appendChild(ledger);
+    return wrapper;
   }
 
   async function render(containerEl, ctx) {
@@ -836,7 +879,7 @@
       heading.setAttribute('tabindex', '-1');
       const subtitle = el('p', {
         className: 'muted',
-        textContent: `Snapshot for ${formatMonthLabel(month)}`,
+        textContent: formatMonthLabel(month),
       });
       subtitle.style.margin = '4px 0 0 0';
 
@@ -855,13 +898,14 @@
       topBar.style.alignItems = 'center';
       topBar.style.flexWrap = 'wrap';
       topBar.style.gap = '14px';
+      topBar.style.marginBottom = '0';
 
-      const kpiGrid = el(
+      const kpiStrip = el(
         'div',
-        { className: 'grid-cards' },
-        buildBudgetCard(budget, ctx),
-        buildGroupNetCard(settlementsSummary, ctx),
-        buildLoansCard(loansData, ctx)
+        { className: 'kpi-strip' },
+        buildBudgetCell(budget, ctx),
+        buildGroupNetCell(settlementsSummary, ctx),
+        buildLoansCell(loansData, ctx)
       );
 
       const categoryCardObj = buildCategoryChartCard(summary);
@@ -869,12 +913,12 @@
 
       const chartsGrid = el('div', { className: 'grid-cards' }, categoryCardObj.card, dailyCardObj.card);
 
-      const recentCard = buildRecentSpendingCard(expensesData?.expenses, ctx);
+      const recentSection = buildRecentSpendingSection(expensesData?.expenses, ctx);
 
-      const stack = el('div', {}, topBar, kpiGrid, chartsGrid, recentCard);
+      const stack = el('div', {}, topBar, kpiStrip, chartsGrid, recentSection);
       stack.style.display = 'flex';
       stack.style.flexDirection = 'column';
-      stack.style.gap = '20px';
+      stack.style.gap = '24px';
 
       containerEl.replaceChildren(stack);
 
