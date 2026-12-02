@@ -4,15 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LedgerHub — Student Personal &amp; Shared Finance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563EB'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-size='18' font-weight='700'>L</text></svg>" />
   <link rel="stylesheet" href="/css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="/js/utils.js" defer></script>
   <script src="/js/api.js" defer></script>
+  <script src="/js/views/overview.js" defer></script>
+  <script src="/js/views/personal.js" defer></script>
+  <script src="/js/views/groups.js" defer></script>
+  <script src="/js/views/loans.js" defer></script>
   <script src="/js/app.js" defer></script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
   <header class="app-header">
     <div class="container header-inner">
       <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">L</span>
         <h1 class="brand">LedgerHub</h1>
         <span id="health-badge" class="badge badge-pending">Connecting...</span>
       </div>
@@ -23,12 +32,17 @@
     </div>
   </header>
 
-  <main class="container main-content">
-    <section id="auth-view" class="auth-shell">
+  <main id="main-content" class="container main-content" tabindex="-1">
+    <section id="auth-view" class="auth-shell" aria-label="Account access">
+      <div class="auth-intro">
+        <h2>Student money, minus the mess.</h2>
+        <p class="muted">Track your monthly budget, split group costs fairly, and stay on top of friend loans.</p>
+      </div>
+
       <div class="card auth-card">
-        <div class="tab-row" role="tablist">
-          <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true">Log In</button>
-          <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false">Create Account</button>
+        <div class="tab-row" role="tablist" aria-label="Authentication mode">
+          <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="login-form">Log In</button>
+          <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="register-form">Create Account</button>
         </div>
 
         <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
@@ -40,9 +54,12 @@
           </div>
           <div class="field">
             <label for="login-password">Password</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" />
+            <div class="password-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" />
+              <button type="button" class="password-toggle" data-toggle-password="login-password" aria-controls="login-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
           </div>
-          <button type="submit" class="btn btn-primary">Log In</button>
+          <button type="submit" class="btn btn-primary btn-block">Log In</button>
         </form>
 
         <form id="register-form" class="form-stack hidden">
@@ -56,39 +73,49 @@
           </div>
           <div class="field">
             <label for="register-password">Password</label>
-            <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="Minimum 8 characters" />
+            <div class="password-wrap">
+              <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="Minimum 8 characters" />
+              <button type="button" class="password-toggle" data-toggle-password="register-password" aria-controls="register-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
           </div>
-          <button type="submit" class="btn btn-primary">Create Account</button>
+          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
         </form>
       </div>
     </section>
 
-    <section id="dashboard-view" class="hidden">
-      <div class="dashboard-header">
-        <div>
-          <h2>Welcome back, <span id="welcome-name"></span></h2>
-          <p class="muted">Authentication is live. Next modules plug directly into this dashboard.</p>
-        </div>
-      </div>
+    <section id="app-shell" class="app-shell hidden" aria-label="LedgerHub Workspace">
+      <nav aria-label="Primary" class="app-nav">
+        <button type="button" class="app-nav-btn" data-view="overview" aria-current="page">
+          <span class="app-nav-label">Overview</span>
+        </button>
+        <button type="button" class="app-nav-btn" data-view="personal">
+          <span class="app-nav-label">Personal</span>
+        </button>
+        <button type="button" class="app-nav-btn" data-view="groups">
+          <span class="app-nav-label">Groups</span>
+        </button>
+        <button type="button" class="app-nav-btn" data-view="loans">
+          <span class="app-nav-label">Loans</span>
+        </button>
+      </nav>
 
-      <div class="grid-cards">
-        <article class="card">
-          <h3>Personal Budget</h3>
-          <p class="kpi tabular-nums">$0.00 <span class="kpi-sub">/ not set</span></p>
-          <span class="badge badge-pending">Next: Module 2</span>
-        </article>
-        <article class="card">
-          <h3>Group Net Balance</h3>
-          <p class="kpi tabular-nums">$0.00</p>
-          <span class="badge badge-pending">Next: Modules 3 &amp; 4</span>
-        </article>
-        <article class="card">
-          <h3>Informal Loans</h3>
-          <p class="kpi tabular-nums">0 active</p>
-          <span class="badge badge-pending">Next: Module 5</span>
-        </article>
-      </div>
+      <div id="view-overview" class="app-view" data-view-panel="overview"></div>
+      <div id="view-personal" class="app-view hidden" data-view-panel="personal"></div>
+      <div id="view-groups" class="app-view hidden" data-view-panel="groups"></div>
+      <div id="view-loans" class="app-view hidden" data-view-panel="loans"></div>
     </section>
   </main>
+
+  <dialog id="app-dialog" class="app-dialog" aria-labelledby="app-dialog-title">
+    <div class="dialog-panel">
+      <div class="dialog-header">
+        <h2 id="app-dialog-title" class="dialog-title"></h2>
+        <button id="app-dialog-close" type="button" class="btn btn-ghost btn-sm dialog-close" aria-label="Close dialog">&times;</button>
+      </div>
+      <div id="app-dialog-body" class="dialog-body"></div>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>
