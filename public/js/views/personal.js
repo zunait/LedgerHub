@@ -625,16 +625,11 @@
 
       const monthInput = el('input', {
         id: 'personal-month-select',
+        className: 'month-input',
         type: 'month',
         value: month,
       });
       monthInput.setAttribute('aria-label', 'Select month');
-      monthInput.style.minHeight = '44px';
-      monthInput.style.padding = '8px 12px';
-      monthInput.style.border = '1px solid var(--border-strong, #CBD5E1)';
-      monthInput.style.borderRadius = 'var(--radius-sm, 8px)';
-      monthInput.style.backgroundColor = 'var(--bg-card, #FFFFFF)';
-      monthInput.style.font = 'inherit';
 
       monthInput.addEventListener('change', () => {
         if (!/^\d{4}-\d{2}$/.test(monthInput.value)) {
