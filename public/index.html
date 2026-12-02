@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LedgerHub — Student Personal &amp; Shared Finance</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563EB'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-size='18' font-weight='700'>L</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230F172A'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-size='17' font-weight='700'>L</text></svg>" />
   <link rel="stylesheet" href="/css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <script src="/js/utils.js" defer></script>
@@ -21,13 +21,28 @@
   <header class="app-header">
     <div class="container header-inner">
       <div class="brand-group">
-        <span class="brand-mark" aria-hidden="true">L</span>
         <h1 class="brand">LedgerHub</h1>
-        <span id="health-badge" class="badge badge-pending">Connecting...</span>
+        <span id="health-badge" class="badge badge-pending hidden">Connecting...</span>
       </div>
+
+      <nav aria-label="Primary" class="app-nav">
+        <button type="button" class="app-nav-btn" data-view="overview" aria-current="page">
+          <span class="app-nav-label">Overview</span>
+        </button>
+        <button type="button" class="app-nav-btn" data-view="personal">
+          <span class="app-nav-label">Personal</span>
+        </button>
+        <button type="button" class="app-nav-btn" data-view="groups">
+          <span class="app-nav-label">Groups</span>
+        </button>
+        <button type="button" class="app-nav-btn" data-view="loans">
+          <span class="app-nav-label">Loans</span>
+        </button>
+      </nav>
+
       <div id="user-bar" class="user-bar hidden">
         <span id="user-display" class="user-name"></span>
-        <button id="logout-btn" type="button" class="btn btn-secondary btn-sm">Log Out</button>
+        <button id="logout-btn" type="button" class="btn btn-ghost btn-sm">Log Out</button>
       </div>
     </div>
   </header>
@@ -84,21 +99,6 @@
     </section>
 
     <section id="app-shell" class="app-shell hidden" aria-label="LedgerHub Workspace">
-      <nav aria-label="Primary" class="app-nav">
-        <button type="button" class="app-nav-btn" data-view="overview" aria-current="page">
-          <span class="app-nav-label">Overview</span>
-        </button>
-        <button type="button" class="app-nav-btn" data-view="personal">
-          <span class="app-nav-label">Personal</span>
-        </button>
-        <button type="button" class="app-nav-btn" data-view="groups">
-          <span class="app-nav-label">Groups</span>
-        </button>
-        <button type="button" class="app-nav-btn" data-view="loans">
-          <span class="app-nav-label">Loans</span>
-        </button>
-      </nav>
-
       <div id="view-overview" class="app-view" data-view-panel="overview"></div>
       <div id="view-personal" class="app-view hidden" data-view-panel="personal"></div>
       <div id="view-groups" class="app-view hidden" data-view-panel="groups"></div>
