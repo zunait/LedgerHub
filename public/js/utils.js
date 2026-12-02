@@ -221,7 +221,7 @@
       ? kind
       : 'info';
 
-    while (region.children.length >= 4) {
+    while (region.firstElementChild) {
       region.firstElementChild.remove();
     }
 
@@ -240,7 +240,7 @@
           toast.remove();
         }
       }, 200);
-    }, 3800);
+    }, 3000);
   }
 
   function ensureDialogWired() {

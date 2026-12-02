@@ -376,7 +376,9 @@ body {
 .field input,
 .field select,
 .field textarea,
-.control-input {
+.control-input,
+.month-input,
+input[type="month"] {
   width: 100%;
   min-height: 46px;
   padding: 10px 14px;
@@ -390,6 +392,11 @@ body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.month-input,
+input[type="month"] {
+  width: auto;
+}
+
 .field textarea {
   min-height: 84px;
   resize: vertical;
@@ -398,7 +405,9 @@ body {
 .field input:focus,
 .field select:focus,
 .field textarea:focus,
-.control-input:focus {
+.control-input:focus,
+.month-input:focus,
+input[type="month"]:focus {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px var(--accent-primary-soft);
 }
@@ -406,7 +415,9 @@ body {
 .field input:user-invalid,
 .field select:user-invalid,
 .field textarea:user-invalid,
-.control-input:user-invalid {
+.control-input:user-invalid,
+.month-input:user-invalid,
+input[type="month"]:user-invalid {
   border-color: var(--negative);
   background-color: var(--negative-bg);
 }
@@ -1113,6 +1124,7 @@ body {
 /* Toast Notifications */
 .toast-region {
   position: fixed;
+  top: auto;
   bottom: 84px;
   left: 16px;
   right: 16px;
@@ -1125,6 +1137,7 @@ body {
 
 @media (min-width: 768px) {
   .toast-region {
+    top: auto;
     left: auto;
     bottom: 24px;
     right: 24px;
