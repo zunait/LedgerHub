@@ -1,6 +1,11 @@
 (function () {
   window.LedgerViews = window.LedgerViews || {};
 
+  const SHORT_MONTHS = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
   function h(tag, opts = {}, ...children) {
     const { className, attrs, style, on, text, ...domProps } = opts || {};
     const initProps = {};
@@ -59,6 +64,16 @@
     }
     box.textContent = message;
     box.classList.remove('hidden');
+  }
+
+  function formatShortDate(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const match = raw.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return raw;
+    const year = Number(match[1]);
+    const month = SHORT_MONTHS[Number(match[2]) - 1] || '';
+    const day = Number(match[3]);
+    return `${month} ${day}, ${year}`;
   }
 
   async function triggerRefresh(containerEl, ctx) {
@@ -318,28 +333,22 @@
     const netCents = lentCents - borrowedCents;
 
     let netColor = 'var(--text-primary)';
-    let netHint = 'Even';
-    if (netCents > 0) {
-      netColor = 'var(--positive)';
-      netHint = 'Net owed to you';
-    } else if (netCents < 0) {
-      netColor = 'var(--negative)';
-      netHint = 'Net you owe';
-    }
+    if (netCents > 0) netColor = 'var(--positive)';
+    else if (netCents < 0) netColor = 'var(--negative)';
 
     return h(
       'div',
-      { className: 'grid-cards', style: { marginBottom: '20px' } },
+      { className: 'kpi-strip', style: { marginBottom: '20px' } },
       h(
-        'article',
-        { className: 'card' },
+        'div',
+        { className: 'kpi-cell', style: { padding: '18px 20px' } },
         h('span', { className: 'muted', style: { fontSize: '0.875rem', fontWeight: '500' } }, 'Active Loans'),
         h('p', { className: 'kpi tabular-nums', style: { margin: '6px 0 4px 0' } }, String(activeCount)),
         h('span', { className: 'kpi-sub' }, 'Pending or overdue')
       ),
       h(
-        'article',
-        { className: 'card' },
+        'div',
+        { className: 'kpi-cell', style: { padding: '18px 20px' } },
         h('span', { className: 'muted', style: { fontSize: '0.875rem', fontWeight: '500' } }, 'Overdue'),
         h(
           'p',
@@ -359,8 +368,8 @@
         )
       ),
       h(
-        'article',
-        { className: 'card' },
+        'div',
+        { className: 'kpi-cell', style: { padding: '18px 20px' } },
         h(
           'span',
           { className: 'muted', style: { fontSize: '0.875rem', fontWeight: '500' } },
@@ -377,21 +386,21 @@
         h(
           'span',
           { className: 'kpi-sub tabular-nums' },
-          `${netHint} · Lent ${formatCents(lentCents)} / Borrowed ${formatCents(borrowedCents)}`
+          `${formatCents(lentCents)} lent, ${formatCents(borrowedCents)} borrowed`
         )
       )
     );
   }
 
-  function renderLoanCard(loan, containerEl, ctx) {
+  function renderLoanRow(loan, isLast, containerEl, ctx) {
     const { formatCents, announce } = window.LedgerUtils;
     const status = getLoanStatus(loan);
     const isRepaid = status === 'repaid';
     const isLent = loan.direction === 'lent';
 
     const titleText = isLent
-      ? `You lent ${loan.counterparty_name}`
-      : `You borrowed from ${loan.counterparty_name}`;
+      ? `Lent to ${loan.counterparty_name}`
+      : `Borrowed from ${loan.counterparty_name}`;
 
     const amountColor = isRepaid
       ? 'var(--text-muted)'
@@ -399,26 +408,31 @@
         ? 'var(--positive)'
         : 'var(--negative)';
 
-    const deleteBtn = h(
+    const dueLabel = isRepaid && loan.repaid_at
+      ? `Due ${formatShortDate(loan.due_date)}, repaid ${formatShortDate(loan.repaid_at)}`
+      : `Due ${formatShortDate(loan.due_date)}`;
+    const detailLine = loan.note ? `${dueLabel} — ${loan.note}` : dueLabel;
+
+    const removeBtn = h(
       'button',
       {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
         style: { color: 'var(--negative)' },
       },
-      'Delete'
+      'Remove'
     );
-    deleteBtn.addEventListener('click', async () => {
-      deleteBtn.disabled = true;
-      deleteBtn.textContent = 'Deleting...';
+    removeBtn.addEventListener('click', async () => {
+      removeBtn.disabled = true;
+      removeBtn.textContent = 'Removing...';
       try {
         await window.LedgerApi.deleteLoan(loan.id);
-        announce('Loan deleted', 'info');
+        announce('Loan removed', 'info');
         await triggerRefresh(containerEl, ctx);
       } catch (err) {
-        announce(err.message || 'Could not delete loan.', 'error');
-        deleteBtn.disabled = false;
-        deleteBtn.textContent = 'Delete';
+        announce(err.message || 'Could not remove loan.', 'error');
+        removeBtn.disabled = false;
+        removeBtn.textContent = 'Remove';
       }
     });
 
@@ -428,9 +442,9 @@
         'button',
         {
           type: 'button',
-          className: 'btn btn-primary btn-sm',
+          className: 'btn btn-secondary btn-sm',
         },
-        'Mark Repaid'
+        'Mark repaid'
       );
       repayBtn.addEventListener('click', async () => {
         repayBtn.disabled = true;
@@ -442,74 +456,64 @@
         } catch (err) {
           announce(err.message || 'Could not mark loan as repaid.', 'error');
           repayBtn.disabled = false;
-          repayBtn.textContent = 'Mark Repaid';
+          repayBtn.textContent = 'Mark repaid';
         }
       });
       actionButtons.push(repayBtn);
     }
-    actionButtons.push(deleteBtn);
+    actionButtons.push(removeBtn);
 
     return h(
       'article',
-      { className: 'card loan-card' },
+      {
+        className: 'ledger-row',
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '14px',
+          flexWrap: 'wrap',
+          padding: '16px 20px',
+          borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
+        },
+      },
+      h(
+        'div',
+        { style: { minWidth: '0', flex: '1 1 220px' } },
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          h('h3', { style: { margin: '0', fontSize: '1rem', fontWeight: '600' } }, titleText),
+          getStatusBadge(status)
+        ),
+        h(
+          'p',
+          { className: 'muted tabular-nums', style: { margin: '4px 0 0 0', fontSize: '0.875rem' } },
+          detailLine
+        )
+      ),
       h(
         'div',
         {
           style: {
             display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
+            alignItems: 'center',
             gap: '12px',
             flexWrap: 'wrap',
           },
         },
         h(
-          'div',
-          { style: { minWidth: '0', flex: '1 1 220px' } },
-          h(
-            'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h('h3', { style: { margin: '0', fontSize: '1.0625rem' } }, titleText),
-            getStatusBadge(status)
-          ),
-          h(
-            'p',
-            { className: 'muted tabular-nums', style: { margin: '6px 0 0 0', fontSize: '0.875rem' } },
-            isRepaid && loan.repaid_at
-              ? `Due ${loan.due_date} · Repaid ${String(loan.repaid_at).slice(0, 10)}`
-              : `Due ${loan.due_date}`
-          ),
-          loan.note
-            ? h(
-                'p',
-                { style: { margin: '6px 0 0 0', fontSize: '0.875rem', color: 'var(--text-secondary)' } },
-                loan.note
-              )
-            : null
+          'span',
+          {
+            className: 'tabular-nums',
+            style: { fontSize: '1.125rem', fontWeight: '700', color: amountColor },
+          },
+          formatCents(loan.amount_cents)
         ),
         h(
           'div',
-          {
-            style: {
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'flex-end',
-              gap: '10px',
-            },
-          },
-          h(
-            'span',
-            {
-              className: 'tabular-nums',
-              style: { fontSize: '1.25rem', fontWeight: '700', color: amountColor },
-            },
-            formatCents(loan.amount_cents)
-          ),
-          h(
-            'div',
-            { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-            ...actionButtons
-          )
+          { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          ...actionButtons
         )
       )
     );
@@ -552,11 +556,11 @@
       h(
         'div',
         {},
-        h('h2', { style: { margin: '0 0 4px 0' } }, 'Informal Loans'),
+        h('h2', { style: { margin: '0 0 4px 0' } }, 'Loans'),
         h(
           'p',
           { className: 'muted', style: { margin: '0' } },
-          'Track money you lent or borrowed with clear due dates.'
+          'Money lent to or borrowed from friends with due dates.'
         )
       ),
       h(
@@ -584,7 +588,7 @@
           display: 'flex',
           flexWrap: 'wrap',
           gap: '8px',
-          marginBottom: '16px',
+          marginBottom: '14px',
         },
       },
       ...filterDefs.map((f) => {
@@ -613,7 +617,13 @@
         'div',
         {
           className: 'card empty-state',
-          style: { textAlign: 'center', padding: '40px 24px', maxWidth: '540px', margin: '12px auto' },
+          style: {
+            textAlign: 'center',
+            padding: '40px 24px',
+            maxWidth: '540px',
+            margin: '12px auto',
+            boxShadow: 'none',
+          },
         },
         h('h3', { style: { marginBottom: '8px' } }, 'No informal loans yet'),
         h(
@@ -634,7 +644,10 @@
     } else if (filteredLoans.length === 0) {
       listBody = h(
         'div',
-        { className: 'card empty-state', style: { textAlign: 'center', padding: '28px 20px' } },
+        {
+          className: 'card empty-state',
+          style: { textAlign: 'center', padding: '28px 20px', boxShadow: 'none' },
+        },
         h(
           'p',
           { className: 'muted', style: { margin: '0' } },
@@ -644,8 +657,10 @@
     } else {
       listBody = h(
         'div',
-        { className: 'form-stack', style: { gap: '14px' } },
-        ...filteredLoans.map((loan) => renderLoanCard(loan, containerEl, ctx))
+        { className: 'card ledger-list', style: { padding: '0', boxShadow: 'none' } },
+        ...filteredLoans.map((loan, idx) =>
+          renderLoanRow(loan, idx === filteredLoans.length - 1, containerEl, ctx)
+        )
       );
     }
 
@@ -660,7 +675,7 @@
   async function render(containerEl, ctx) {
     if (!containerEl) return;
     containerEl.replaceChildren(
-      h('div', { className: 'card muted' }, 'Loading loans...')
+      h('div', { className: 'card muted', style: { boxShadow: 'none' } }, 'Loading loans...')
     );
 
     try {
@@ -670,7 +685,7 @@
       containerEl.replaceChildren(
         h(
           'div',
-          { className: 'card' },
+          { className: 'card', style: { boxShadow: 'none' } },
           h(
             'div',
             { className: 'alert alert-error', attrs: { role: 'alert' } },

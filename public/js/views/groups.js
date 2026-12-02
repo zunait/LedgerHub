@@ -1,6 +1,11 @@
 (function () {
   window.LedgerViews = window.LedgerViews || {};
 
+  const SHORT_MONTHS = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
   function h(tag, opts = {}, ...children) {
     const { className, attrs, style, on, text, ...domProps } = opts || {};
     const initProps = {};
@@ -62,10 +67,20 @@
     box.classList.remove('hidden');
   }
 
+  function formatShortDate(raw, includeYear = false) {
+    if (!raw || typeof raw !== 'string') return '';
+    const match = raw.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return raw;
+    const year = Number(match[1]);
+    const month = SHORT_MONTHS[Number(match[2]) - 1] || '';
+    const day = Number(match[3]);
+    return includeYear ? `${month} ${day}, ${year}` : `${month} ${day}`;
+  }
+
   function styleSelectLikeInput(selectEl) {
     Object.assign(selectEl.style, {
-      minHeight: '46px',
-      padding: '10px 12px',
+      minHeight: '44px',
+      padding: '8px 12px',
       border: '1px solid var(--border-strong)',
       borderRadius: 'var(--radius-sm)',
       font: 'inherit',
@@ -77,14 +92,10 @@
     return selectEl;
   }
 
-  function getBalanceColors(cents) {
-    if (cents > 0) {
-      return { color: 'var(--positive)', backgroundColor: 'var(--positive-bg)' };
-    }
-    if (cents < 0) {
-      return { color: 'var(--negative)', backgroundColor: 'var(--negative-bg)' };
-    }
-    return { color: 'var(--text-muted)', backgroundColor: 'var(--bg-muted)' };
+  function getBalanceTextColor(cents) {
+    if (cents > 0) return 'var(--positive)';
+    if (cents < 0) return 'var(--negative)';
+    return 'var(--text-muted)';
   }
 
   function getExpenseBadgeClass(status) {
@@ -99,9 +110,8 @@
     return 'Pending';
   }
 
-  function formatSettledTimestamp(raw) {
-    if (!raw) return '';
-    return String(raw).slice(0, 10);
+  function makeStatusTag(status) {
+    return h('span', { className: getExpenseBadgeClass(status) }, formatStatusLabel(status));
   }
 
   async function copyText(text) {
@@ -471,7 +481,7 @@
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '12px',
-            padding: '6px 0',
+            padding: '8px 0',
             borderBottom: '1px solid var(--border-subtle)',
           },
         },
@@ -491,7 +501,7 @@
     const customPanel = h(
       'div',
       { className: 'form-stack hidden', style: { gap: '10px' } },
-      h('div', { className: 'form-stack', style: { gap: '6px' } }, ...customRows.map((r) => r.row)),
+      h('div', { className: 'form-stack', style: { gap: '4px' } }, ...customRows.map((r) => r.row)),
       customRemainingBanner
     );
 
@@ -517,7 +527,7 @@
       const floor = Math.floor(totalCents / checkedCount);
       const remainder = totalCents % checkedCount;
       if (remainder === 0) {
-        equalPreview.textContent = `${formatCents(floor)} each (${checkedCount} participant${checkedCount === 1 ? '' : 's'})`;
+        equalPreview.textContent = `${formatCents(floor)} each (${checkedCount} people)`;
       } else {
         equalPreview.textContent = `~${formatCents(floor)} each (${remainder} pay ${formatCents(floor + 1)})`;
       }
@@ -773,7 +783,7 @@
   function renderTopBar(groups, selectedGroupId, containerEl, ctx) {
     let selectorEl;
     if (groups.length === 0) {
-      selectorEl = h('span', { className: 'muted' }, 'No groups yet');
+      selectorEl = null;
     } else if (groups.length <= 4) {
       selectorEl = h(
         'div',
@@ -801,7 +811,7 @@
                 },
               },
             },
-            `${g.name} (${g.memberCount})`
+            g.name
           );
         })
       );
@@ -836,7 +846,7 @@
         className: 'dashboard-header',
         style: {
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: '14px',
           flexWrap: 'wrap',
@@ -846,12 +856,12 @@
       h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' } },
-        h('h2', { style: { margin: '0' } }, 'Groups & Shared Splits'),
+        h('h2', { style: { margin: '0' } }, 'Groups'),
         selectorEl
       ),
       h(
         'div',
-        { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h(
           'button',
           {
@@ -882,8 +892,9 @@
         style: {
           textAlign: 'center',
           padding: '40px 24px',
-          maxWidth: '560px',
+          maxWidth: '540px',
           margin: '16px auto',
+          boxShadow: 'none',
         },
       },
       h('h3', { style: { marginBottom: '8px' } }, 'No groups yet'),
@@ -894,7 +905,7 @@
       ),
       h(
         'div',
-        { style: { display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' } },
+        { style: { display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' } },
         h(
           'button',
           {
@@ -927,7 +938,11 @@
         type: 'button',
         className: 'btn btn-secondary btn-sm tabular-nums',
         attrs: { 'aria-label': `Copy invite code ${group.invite_code}` },
-        style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: '0.04em' },
+        style: {
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          letterSpacing: '0.03em',
+          fontWeight: '500',
+        },
         on: {
           click: async () => {
             try {
@@ -939,24 +954,22 @@
           },
         },
       },
-      `Code: ${group.invite_code} · Copy`
+      `Invite code: ${group.invite_code}`
     );
 
-    const memberPills = members.map((member) => {
+    const memberItems = members.map((member, index) => {
       const net = balanceByUser.get(member.id) ?? 0;
-      const colors = getBalanceColors(net);
       const isSelf = member.id === ctx?.user?.id;
+      const borderRight = index < members.length - 1 ? '1px solid var(--border-subtle)' : 'none';
       return h(
         'div',
         {
           style: {
             display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '6px 12px',
-            borderRadius: '999px',
-            border: '1px solid var(--border-subtle)',
-            backgroundColor: 'var(--bg-page)',
+            alignItems: 'baseline',
+            gap: '6px',
+            paddingRight: index < members.length - 1 ? '14px' : '0',
+            borderRight,
             fontSize: '0.875rem',
           },
         },
@@ -970,11 +983,8 @@
           {
             className: 'tabular-nums',
             style: {
-              padding: '2px 8px',
-              borderRadius: '999px',
-              fontSize: '0.8125rem',
               fontWeight: '600',
-              ...colors,
+              color: getBalanceTextColor(net),
             },
           },
           formatSignedCents(net)
@@ -984,7 +994,10 @@
 
     return h(
       'section',
-      { className: 'card', style: { marginBottom: '20px' } },
+      {
+        className: 'card',
+        style: { marginBottom: '20px', boxShadow: 'none' },
+      },
       h(
         'div',
         {
@@ -1000,19 +1013,27 @@
         h(
           'div',
           {},
-          h('h3', { style: { margin: '0 0 4px 0', fontSize: '1.25rem' } }, group.name),
+          h('h3', { style: { margin: '0 0 2px 0', fontSize: '1.125rem' } }, group.name),
           h(
             'span',
             { className: 'muted', style: { fontSize: '0.875rem' } },
-            `${members.length} ${members.length === 1 ? 'member' : 'members'} · Confirmed balances`
+            `${members.length} ${members.length === 1 ? 'member' : 'members'}`
           )
         ),
         copyBtn
       ),
       h(
         'div',
-        { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
-        ...memberPills
+        {
+          style: {
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '10px 14px',
+            paddingTop: '12px',
+            borderTop: '1px solid var(--border-subtle)',
+          },
+        },
+        ...memberItems
       )
     );
   }
@@ -1023,14 +1044,13 @@
     const transfersBody =
       simplifiedTransfers.length === 0
         ? h(
-            'div',
+            'p',
             {
               style: {
-                padding: '14px 16px',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'var(--positive-bg)',
+                margin: '0',
+                padding: '14px 20px',
                 color: 'var(--positive)',
-                fontWeight: '600',
+                fontWeight: '500',
                 fontSize: '0.9375rem',
               },
             },
@@ -1038,8 +1058,8 @@
           )
         : h(
             'div',
-            { className: 'form-stack', style: { gap: '10px' } },
-            ...simplifiedTransfers.map((transfer) => {
+            {},
+            ...simplifiedTransfers.map((transfer, idx) => {
               const settleBtn = h(
                 'button',
                 {
@@ -1060,7 +1080,7 @@
                     note: 'Settled via LedgerHub',
                   });
                   announce(
-                    `Recorded settlement: ${transfer.fromName} paid ${transfer.toName} ${formatCents(transfer.amountCents)}`,
+                    `Settled ${transfer.fromName} to ${transfer.toName} (${formatCents(transfer.amountCents)})`,
                     'success'
                   );
                   await triggerRefresh(containerEl, ctx);
@@ -1074,17 +1094,18 @@
               return h(
                 'div',
                 {
-                  className: 'transfer-row',
+                  className: 'ledger-row',
                   style: {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '12px',
                     flexWrap: 'wrap',
-                    padding: '12px 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-subtle)',
-                    backgroundColor: 'var(--bg-page)',
+                    padding: '12px 20px',
+                    borderBottom:
+                      idx < simplifiedTransfers.length - 1
+                        ? '1px solid var(--border-subtle)'
+                        : 'none',
                   },
                 },
                 h(
@@ -1098,24 +1119,18 @@
                       minWidth: '0',
                     },
                   },
-                  h('strong', {}, transfer.fromName),
+                  h('span', { style: { fontWeight: '600' } }, transfer.fromName),
                   h('span', { className: 'muted', attrs: { 'aria-hidden': 'true' } }, '→'),
                   h(
                     'span',
                     {
                       className: 'tabular-nums',
-                      style: {
-                        fontWeight: '700',
-                        color: 'var(--accent-primary)',
-                        padding: '2px 8px',
-                        borderRadius: '999px',
-                        backgroundColor: 'var(--accent-primary-soft)',
-                      },
+                      style: { fontWeight: '700', color: 'var(--text-primary)' },
                     },
                     formatCents(transfer.amountCents)
                   ),
                   h('span', { className: 'muted', attrs: { 'aria-hidden': 'true' } }, '→'),
-                  h('strong', {}, transfer.toName)
+                  h('span', { style: { fontWeight: '600' } }, transfer.toName)
                 ),
                 settleBtn
               );
@@ -1131,8 +1146,8 @@
           )
         : h(
             'div',
-            { className: 'form-stack', style: { gap: '8px', marginTop: '12px' } },
-            ...history.map((item) =>
+            { style: { marginTop: '10px' } },
+            ...history.map((item, idx) =>
               h(
                 'div',
                 {
@@ -1142,32 +1157,29 @@
                     justifyContent: 'space-between',
                     gap: '12px',
                     flexWrap: 'wrap',
-                    padding: '10px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    backgroundColor: 'var(--bg-muted)',
+                    padding: '8px 0',
+                    borderBottom:
+                      idx < history.length - 1 ? '1px solid var(--border-subtle)' : 'none',
                     fontSize: '0.875rem',
                   },
                 },
                 h(
-                  'div',
-                  { style: { minWidth: '0' } },
-                  h('span', { style: { fontWeight: '600' } }, `${item.payer_name} → ${item.receiver_name}`),
-                  item.note
-                    ? h('span', { className: 'muted' }, ` · ${item.note}`)
-                    : null
+                  'span',
+                  { style: { color: 'var(--text-secondary)' } },
+                  `${item.payer_name} paid ${item.receiver_name}`
                 ),
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
+                  { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
                   h(
                     'span',
-                    { className: 'badge badge-settled tabular-nums' },
+                    { className: 'tabular-nums', style: { fontWeight: '600' } },
                     formatCents(item.amount_cents)
                   ),
                   h(
                     'span',
                     { className: 'muted tabular-nums', style: { fontSize: '0.8125rem' } },
-                    formatSettledTimestamp(item.settled_at)
+                    formatShortDate(item.settled_at, true)
                   )
                 )
               )
@@ -1176,13 +1188,18 @@
 
     const historyDetails = h(
       'details',
-      { style: { marginTop: '14px', borderTop: '1px solid var(--border-subtle)', paddingTop: '12px' } },
+      {
+        style: {
+          borderTop: '1px solid var(--border-subtle)',
+          padding: '12px 20px',
+        },
+      },
       h(
         'summary',
         {
           style: {
             cursor: 'pointer',
-            fontWeight: '600',
+            fontWeight: '500',
             fontSize: '0.875rem',
             color: 'var(--text-secondary)',
           },
@@ -1194,57 +1211,72 @@
 
     return h(
       'section',
-      { className: 'card', style: { marginBottom: '20px' } },
-      h('h3', { style: { marginBottom: '4px' } }, 'Who Pays Whom'),
+      {
+        className: 'card ledger-list',
+        style: { marginBottom: '20px', padding: '0', boxShadow: 'none' },
+      },
       h(
-        'p',
-        { className: 'muted', style: { marginTop: '0', marginBottom: '14px', fontSize: '0.875rem' } },
-        'Simplified payments across confirmed expenses and past settlements.'
+        'div',
+        {
+          style: {
+            padding: '16px 20px 12px 20px',
+            borderBottom: '1px solid var(--border-subtle)',
+          },
+        },
+        h('h3', { style: { margin: '0 0 2px 0' } }, 'Who Pays Whom'),
+        h(
+          'p',
+          { className: 'muted', style: { margin: '0', fontSize: '0.875rem' } },
+          'Minimum payments across confirmed expenses'
+        )
       ),
       transfersBody,
       historyDetails
     );
   }
 
-  function renderExpenseCard(groupId, expense, containerEl, ctx) {
+  function renderExpenseRow(groupId, expense, isLast, containerEl, ctx) {
     const { formatCents, announce } = window.LedgerUtils;
     const mySplit = (expense.splits || []).find((s) => s.user_id === ctx?.user?.id);
+    const payerLabel = expense.paid_by === ctx?.user?.id ? 'You' : expense.paid_by_name;
+    const dateLabel = formatShortDate(expense.expense_date, false);
+    const splitKind = expense.split_type === 'custom' ? 'Custom split' : 'Equal split';
 
-    const splitItems = (expense.splits || []).map((split) => {
+    const inlineShares = (expense.splits || []).map((split, idx) => {
       const isSelf = split.user_id === ctx?.user?.id;
+      const nameLabel = isSelf ? 'You' : split.name;
+      const statusDotColor =
+        split.confirm_status === 'confirmed'
+          ? 'var(--positive)'
+          : split.confirm_status === 'rejected'
+            ? 'var(--negative)'
+            : 'var(--warning)';
+
       return h(
-        'div',
+        'span',
         {
           style: {
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '6px 10px',
-            borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'var(--bg-page)',
-            fontSize: '0.875rem',
+            gap: '5px',
+            fontSize: '0.8125rem',
+            color: 'var(--text-secondary)',
+            paddingRight: idx < expense.splits.length - 1 ? '10px' : '0',
           },
         },
-        h(
-          'span',
-          { style: { color: 'var(--text-secondary)' } },
-          isSelf ? `${split.name} (You)` : split.name
-        ),
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-          h(
-            'span',
-            { className: 'tabular-nums', style: { fontWeight: '600' } },
-            formatCents(split.share_cents)
-          ),
-          h(
-            'span',
-            { className: getExpenseBadgeClass(split.confirm_status) },
-            formatStatusLabel(split.confirm_status)
-          )
-        )
+        h('span', {
+          attrs: { 'aria-hidden': 'true' },
+          style: {
+            width: '6px',
+            height: '6px',
+            borderRadius: '999px',
+            backgroundColor: statusDotColor,
+            display: 'inline-block',
+          },
+        }),
+        `${nameLabel} `,
+        h('span', { className: 'tabular-nums', style: { fontWeight: '500', color: 'var(--text-primary)' } }, formatCents(split.share_cents)),
+        h('span', { className: 'muted' }, `(${formatStatusLabel(split.confirm_status).toLowerCase()})`)
       );
     });
 
@@ -1271,7 +1303,7 @@
           style:
             mySplit.confirm_status === 'rejected'
               ? {}
-              : { color: 'var(--negative)', borderColor: '#FECACA', backgroundColor: 'var(--negative-bg)' },
+              : { color: 'var(--negative)' },
         },
         mySplit.confirm_status === 'rejected' ? 'Rejected' : 'Reject'
       );
@@ -1305,17 +1337,15 @@
             justifyContent: 'space-between',
             gap: '10px',
             flexWrap: 'wrap',
-            marginTop: '12px',
-            paddingTop: '12px',
-            borderTop: '1px solid var(--border-subtle)',
+            marginTop: '10px',
           },
         },
         h(
           'span',
           { className: 'muted', style: { fontSize: '0.8125rem' } },
           mySplit.confirm_status === 'pending'
-            ? 'Your confirmation is needed before this counts in balances.'
-            : `Your split is currently ${mySplit.confirm_status}.`
+            ? 'Awaiting your confirmation'
+            : `Your share is ${mySplit.confirm_status}`
         ),
         h(
           'div',
@@ -1328,7 +1358,13 @@
 
     return h(
       'article',
-      { className: 'card expense-card' },
+      {
+        className: 'ledger-row',
+        style: {
+          padding: '16px 20px',
+          borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
+        },
+      },
       h(
         'div',
         {
@@ -1338,38 +1374,44 @@
             justifyContent: 'space-between',
             gap: '12px',
             flexWrap: 'wrap',
-            marginBottom: '12px',
           },
         },
         h(
           'div',
-          { style: { minWidth: '0' } },
+          { style: { minWidth: '0', flex: '1 1 220px' } },
           h(
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-            h('h4', { style: { margin: '0', fontSize: '1.0625rem' } }, expense.description),
-            h(
-              'span',
-              { className: getExpenseBadgeClass(expense.status) },
-              formatStatusLabel(expense.status)
-            )
+            h('h4', { style: { margin: '0', fontSize: '1rem', fontWeight: '600' } }, expense.description),
+            makeStatusTag(expense.status)
           ),
           h(
             'p',
             { className: 'muted', style: { margin: '4px 0 0 0', fontSize: '0.875rem' } },
-            `Paid by ${expense.paid_by === ctx?.user?.id ? 'You' : expense.paid_by_name} · ${expense.expense_date} · ${expense.split_type === 'equal' ? 'Equal split' : 'Custom split'}`
+            `Paid by ${payerLabel} on ${dateLabel}, ${splitKind}`
           )
         ),
         h(
           'div',
           {
             className: 'tabular-nums',
-            style: { fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-primary)' },
+            style: { fontSize: '1.125rem', fontWeight: '700', color: 'var(--text-primary)' },
           },
           formatCents(expense.total_cents)
         )
       ),
-      h('div', { className: 'form-stack', style: { gap: '6px' } }, ...splitItems),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '4px 10px',
+            marginTop: '10px',
+          },
+        },
+        ...inlineShares
+      ),
       actionRow
     );
   }
@@ -1384,7 +1426,7 @@
           justifyContent: 'space-between',
           gap: '12px',
           flexWrap: 'wrap',
-          marginBottom: '14px',
+          marginBottom: '12px',
         },
       },
       h(
@@ -1394,7 +1436,7 @@
         h(
           'span',
           { className: 'muted', style: { fontSize: '0.875rem' } },
-          'Confirmed expenses update Who Pays Whom automatically.'
+          'Members confirm expenses before they enter group balances.'
         )
       ),
       h(
@@ -1412,7 +1454,10 @@
       expenses.length === 0
         ? h(
             'div',
-            { className: 'card empty-state', style: { textAlign: 'center', padding: '28px 20px' } },
+            {
+              className: 'card empty-state',
+              style: { textAlign: 'center', padding: '28px 20px', boxShadow: 'none' },
+            },
             h(
               'p',
               { className: 'muted', style: { margin: '0 0 14px 0' } },
@@ -1430,9 +1475,15 @@
           )
         : h(
             'div',
-            { className: 'form-stack', style: { gap: '16px' } },
-            ...expenses.map((expense) =>
-              renderExpenseCard(group.id, expense, containerEl, ctx)
+            { className: 'card ledger-list', style: { padding: '0', boxShadow: 'none' } },
+            ...expenses.map((expense, idx) =>
+              renderExpenseRow(
+                group.id,
+                expense,
+                idx === expenses.length - 1,
+                containerEl,
+                ctx
+              )
             )
           );
 
@@ -1442,7 +1493,7 @@
   async function render(containerEl, ctx) {
     if (!containerEl) return;
     containerEl.replaceChildren(
-      h('div', { className: 'card muted' }, 'Loading groups...')
+      h('div', { className: 'card muted', style: { boxShadow: 'none' } }, 'Loading groups...')
     );
 
     try {
@@ -1495,7 +1546,7 @@
       containerEl.replaceChildren(
         h(
           'div',
-          { className: 'card' },
+          { className: 'card', style: { boxShadow: 'none' } },
           h(
             'div',
             { className: 'alert alert-error', attrs: { role: 'alert' } },
