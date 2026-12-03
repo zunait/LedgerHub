@@ -13,13 +13,25 @@
     'Other',
   ];
 
+  const CATEGORY_ICONS = {
+    'Food & Dining': 'restaurant',
+    'Coffee & Snacks': 'local_cafe',
+    Groceries: 'shopping_bag',
+    Transport: 'directions_bus',
+    'Textbooks & Study': 'menu_book',
+    'Rent & Utilities': 'home',
+    Entertainment: 'movie',
+    Health: 'favorite',
+    Other: 'receipt_long',
+  };
+
   const CHART_PALETTE = [
-    '#1E293B',
-    '#2563EB',
-    '#059669',
+    '#0F766E',
     '#D97706',
-    '#64748B',
-    '#94A3B8',
+    '#0284C7',
+    '#466460',
+    '#7E22CE',
+    '#27847C',
   ];
 
   let categoryChart = null;
@@ -35,6 +47,16 @@
       dailyChart.destroy();
       dailyChart = null;
     }
+  }
+
+  function makeIcon(name, className = '') {
+    const { el } = window.LedgerUtils;
+    const span = el('span', {
+      className: `material-symbols-outlined ${className}`.trim(),
+      textContent: name,
+    });
+    span.setAttribute('aria-hidden', 'true');
+    return span;
   }
 
   function formatMonthLabel(monthStr) {
@@ -110,15 +132,6 @@
       className: 'link-action',
       textContent: label,
     });
-    btn.style.background = 'none';
-    btn.style.border = 'none';
-    btn.style.padding = '2px 0';
-    btn.style.color = 'var(--accent-primary, #2563EB)';
-    btn.style.font = 'inherit';
-    btn.style.fontSize = '0.8125rem';
-    btn.style.fontWeight = '500';
-    btn.style.cursor = 'pointer';
-    btn.style.whiteSpace = 'nowrap';
     btn.addEventListener('click', onClick);
     return btn;
   }
@@ -170,9 +183,9 @@
       id: 'overview-expense-note',
       name: 'note',
       type: 'text',
-      placeholder: 'Optional note (e.g. Campus coffee)',
+      placeholder: 'e.g. Campus cafe lunch',
     });
-    const noteLabel = el('label', { textContent: 'Note (optional)' });
+    const noteLabel = el('label', { textContent: 'Note (Optional)' });
     noteLabel.htmlFor = 'overview-expense-note';
     const noteField = el('div', { className: 'field' }, noteLabel, noteInput);
 
@@ -193,7 +206,7 @@
     actions.style.display = 'flex';
     actions.style.justifyContent = 'flex-end';
     actions.style.gap = '10px';
-    actions.style.marginTop = '6px';
+    actions.style.marginTop = '4px';
 
     const form = el(
       'form',
@@ -265,11 +278,11 @@
       }
     });
 
-    openDialog('Add Personal Expense', form);
+    openDialog('Add Expense', form);
     amountInput.focus();
   }
 
-  function buildBudgetCell(budget, ctx) {
+  function buildBudgetCard(budget, ctx) {
     const { el, formatCents } = window.LedgerUtils;
     const hasLimit = budget.limit_cents !== null && budget.limit_cents !== undefined;
     const spentCents = Number(budget.spent_cents || 0);
@@ -277,153 +290,137 @@
     const percentUsed = Number(budget.percentUsed || 0);
     const warningState = budget.warningState || 'none';
 
-    const label = el('span', { textContent: 'Monthly Budget' });
-    label.style.fontSize = '0.8125rem';
-    label.style.fontWeight = '600';
-    label.style.color = 'var(--text-secondary, #475569)';
-
     const headerRow = el(
-      'div',
-      {},
-      label,
-      createHeaderLink(hasLimit ? 'Manage →' : 'Set budget →', () => ctx.navigate('personal'))
+      'header',
+      { className: 'kpi-head' },
+      el('h3', { className: 'kpi-title', textContent: 'Monthly Budget' }),
+      createHeaderLink(hasLimit ? 'Manage' : 'Set budget', () => ctx.navigate('personal'))
     );
-    headerRow.style.display = 'flex';
-    headerRow.style.justifyContent = 'space-between';
-    headerRow.style.alignItems = 'center';
-    headerRow.style.gap = '8px';
 
     const kpiLine = el('p', { className: 'kpi tabular-nums' });
-    kpiLine.style.margin = '0';
     kpiLine.appendChild(document.createTextNode(formatCents(spentCents)));
     kpiLine.appendChild(
       el('span', {
         className: 'kpi-sub',
-        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' spent, no limit set',
+        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' spent · no limit set',
       })
     );
 
-    const cell = el('section', { className: 'kpi-cell' }, headerRow, kpiLine);
-    cell.style.padding = '20px 24px';
-    cell.style.display = 'flex';
-    cell.style.flexDirection = 'column';
-    cell.style.gap = '10px';
+    const top = el('div', { className: 'kpi-card-top' }, headerRow, kpiLine);
+    const card = el('article', { className: 'card kpi-card' }, top);
 
     if (hasLimit) {
       const track = el('div', { className: 'progress-track' });
-      track.style.width = '100%';
-      track.style.height = '6px';
-      track.style.borderRadius = '999px';
-      track.style.backgroundColor = 'var(--bg-muted, #F1F5F9)';
-      track.style.overflow = 'hidden';
-
       const fill = el('div', { className: 'progress-fill' });
-      fill.style.height = '100%';
       fill.style.width = `${Math.min(100, Math.max(0, percentUsed))}%`;
-      fill.style.borderRadius = '999px';
-      fill.style.transition = 'width 200ms ease';
-
       if (warningState === 'over_limit') {
         fill.classList.add('is-over', 'over');
-        fill.style.backgroundColor = 'var(--negative, #DC2626)';
       } else if (warningState === 'near_limit') {
         fill.classList.add('is-warning', 'warning');
-        fill.style.backgroundColor = 'var(--warning, #D97706)';
-      } else {
-        fill.style.backgroundColor = 'var(--accent-primary, #2563EB)';
       }
-
       track.appendChild(fill);
-      cell.appendChild(track);
+      top.appendChild(track);
 
       const remaining = limitCents - spentCents;
       const metaText =
         remaining >= 0
-          ? `${percentUsed}% used, ${formatCents(remaining)} remaining`
-          : `${formatCents(Math.abs(remaining))} over your ${formatCents(limitCents)} limit`;
+          ? `${percentUsed}% used · ${formatCents(remaining)} remaining`
+          : `${percentUsed}% used · ${formatCents(Math.abs(remaining))} over limit`;
       const meta = el('p', { className: 'muted tabular-nums', textContent: metaText });
       meta.style.margin = '0';
-      meta.style.fontSize = '0.8125rem';
+      meta.style.fontSize = '0.75rem';
+      top.appendChild(meta);
+
       if (warningState === 'over_limit') {
-        meta.style.color = 'var(--negative, #DC2626)';
-        meta.style.fontWeight = '500';
+        card.appendChild(
+          el(
+            'div',
+            { className: 'alert alert-error alert-compact' },
+            makeIcon('error'),
+            el('span', { textContent: `Budget exceeded (${percentUsed}% used)` })
+          )
+        );
       } else if (warningState === 'near_limit') {
-        meta.style.color = 'var(--warning, #D97706)';
-        meta.style.fontWeight = '500';
+        card.appendChild(
+          el(
+            'div',
+            { className: 'alert alert-warning alert-compact' },
+            makeIcon('warning'),
+            el('span', { textContent: `Approaching monthly limit (${percentUsed}%)` })
+          )
+        );
       }
-      cell.appendChild(meta);
     } else {
       const hint = el('p', {
         className: 'muted',
-        textContent: 'Set a limit to get 80% and 100% spending alerts.',
+        textContent: 'Set a monthly limit to enable 80% and 100% alerts.',
       });
       hint.style.margin = '0';
       hint.style.fontSize = '0.8125rem';
-      cell.appendChild(hint);
+      top.appendChild(hint);
     }
 
-    return cell;
+    return card;
   }
 
-  function buildGroupNetCell(settlementsSummary, ctx) {
+  function buildGroupNetCard(settlementsSummary, ctx) {
     const { el, formatSignedCents } = window.LedgerUtils;
     const netCents = Number(settlementsSummary?.totalNetCents || 0);
     const groups = Array.isArray(settlementsSummary?.groups) ? settlementsSummary.groups : [];
 
-    const label = el('span', { textContent: 'Group Net Balance' });
-    label.style.fontSize = '0.8125rem';
-    label.style.fontWeight = '600';
-    label.style.color = 'var(--text-secondary, #475569)';
-
     const headerRow = el(
-      'div',
-      {},
-      label,
-      createHeaderLink('Groups →', () => ctx.navigate('groups'))
+      'header',
+      { className: 'kpi-head' },
+      el('h3', { className: 'kpi-title', textContent: 'Group Net Balance' }),
+      createHeaderLink('Groups', () => ctx.navigate('groups'))
     );
-    headerRow.style.display = 'flex';
-    headerRow.style.justifyContent = 'space-between';
-    headerRow.style.alignItems = 'center';
-    headerRow.style.gap = '8px';
 
-    let displayText = '$0.00';
-    let stateLabel = 'All settled';
-    let colorVar = 'var(--text-primary, #0F172A)';
-
+    let netText = '$0.00 All settled';
+    let netClass = 'kpi tabular-nums';
     if (netCents > 0) {
-      displayText = formatSignedCents(netCents);
-      stateLabel = 'owed to you';
-      colorVar = 'var(--positive, #059669)';
+      netText = `${formatSignedCents(netCents)} owed to you`;
+      netClass = 'kpi tabular-nums text-positive';
     } else if (netCents < 0) {
-      displayText = formatSignedCents(netCents);
-      stateLabel = 'you owe';
-      colorVar = 'var(--negative, #DC2626)';
+      netText = `${formatSignedCents(netCents)} you owe`;
+      netClass = 'kpi tabular-nums text-negative';
     }
 
-    const kpiLine = el('p', { className: 'kpi tabular-nums' });
-    kpiLine.style.margin = '0';
-    const amountSpan = el('span', { textContent: displayText });
-    amountSpan.style.color = colorVar;
-    kpiLine.appendChild(amountSpan);
-    kpiLine.appendChild(el('span', { className: 'kpi-sub', textContent: ` ${stateLabel}` }));
-
+    const kpiLine = el('p', { className: netClass, textContent: netText });
     const subText =
       groups.length > 0
         ? `Across ${groups.length} active ${groups.length === 1 ? 'group' : 'groups'}`
         : 'No shared groups yet';
     const sub = el('p', { className: 'muted', textContent: subText });
     sub.style.margin = '0';
-    sub.style.fontSize = '0.8125rem';
 
-    const cell = el('section', { className: 'kpi-cell' }, headerRow, kpiLine, sub);
-    cell.style.padding = '20px 24px';
-    cell.style.display = 'flex';
-    cell.style.flexDirection = 'column';
-    cell.style.gap = '10px';
-    return cell;
+    const top = el('div', { className: 'kpi-card-top' }, headerRow, kpiLine, sub);
+    const card = el('article', { className: 'card kpi-card' }, top);
+
+    if (groups.length > 0) {
+      const topGroup = groups.find((g) => g.netCents !== 0) || groups[0];
+      const gNet = Number(topGroup.netCents || 0);
+      const valClass =
+        gNet > 0
+          ? 'tabular-nums text-positive'
+          : gNet < 0
+            ? 'tabular-nums text-negative'
+            : 'tabular-nums muted';
+      const valEl = el('span', {
+        className: valClass,
+        textContent: gNet === 0 ? '$0.00' : formatSignedCents(gNet),
+      });
+      valEl.style.fontWeight = '600';
+      valEl.style.fontSize = '0.75rem';
+
+      const nameEl = el('span', { className: 'muted', textContent: topGroup.groupName });
+      nameEl.style.fontSize = '0.75rem';
+      card.appendChild(el('div', { className: 'sub-tile' }, nameEl, valEl));
+    }
+
+    return card;
   }
 
-  function buildLoansCell(loansData, ctx) {
+  function buildLoansCard(loansData, ctx) {
     const { el, formatCents } = window.LedgerUtils;
     const summary = loansData?.summary || {};
     const activeCount = Number(summary.activeCount || 0);
@@ -431,99 +428,74 @@
     const lentCents = Number(summary.totalLentPendingCents || 0);
     const borrowedCents = Number(summary.totalBorrowedPendingCents || 0);
 
-    const label = el('span', { textContent: 'Informal Loans' });
-    label.style.fontSize = '0.8125rem';
-    label.style.fontWeight = '600';
-    label.style.color = 'var(--text-secondary, #475569)';
-
     const headerRow = el(
-      'div',
-      {},
-      label,
-      createHeaderLink('Loans →', () => ctx.navigate('loans'))
+      'header',
+      { className: 'kpi-head' },
+      el('h3', { className: 'kpi-title', textContent: 'Informal Loans' }),
+      createHeaderLink('Loans', () => ctx.navigate('loans'))
     );
-    headerRow.style.display = 'flex';
-    headerRow.style.justifyContent = 'space-between';
-    headerRow.style.alignItems = 'center';
-    headerRow.style.gap = '8px';
 
-    const kpiLine = el('p', { className: 'kpi tabular-nums' });
-    kpiLine.style.margin = '0';
-    kpiLine.style.display = 'flex';
-    kpiLine.style.alignItems = 'baseline';
-    kpiLine.style.flexWrap = 'wrap';
-    kpiLine.style.gap = '8px';
-    kpiLine.appendChild(document.createTextNode(`${activeCount} active`));
-
+    const kpiRow = el('div', {});
+    kpiRow.style.display = 'flex';
+    kpiRow.style.alignItems = 'center';
+    kpiRow.style.flexWrap = 'wrap';
+    kpiRow.style.gap = '10px';
+    kpiRow.appendChild(
+      el('span', {
+        className: 'kpi tabular-nums',
+        textContent: `${activeCount} active`,
+      })
+    );
     if (overdueCount > 0) {
-      const dot = el('span', { className: 'status-dot' });
-      dot.style.display = 'inline-block';
-      dot.style.width = '6px';
-      dot.style.height = '6px';
-      dot.style.borderRadius = '999px';
-      dot.style.backgroundColor = 'var(--negative, #DC2626)';
-
-      const overdueTag = el(
-        'span',
-        { className: 'kpi-sub' },
-        dot,
-        el('span', { textContent: `${overdueCount} overdue` })
+      kpiRow.appendChild(
+        el('span', {
+          className: 'badge badge-overdue tabular-nums',
+          textContent: `${overdueCount} overdue`,
+        })
       );
-      overdueTag.style.display = 'inline-flex';
-      overdueTag.style.alignItems = 'center';
-      overdueTag.style.gap = '5px';
-      overdueTag.style.color = 'var(--negative, #DC2626)';
-      overdueTag.style.fontWeight = '500';
-      kpiLine.appendChild(overdueTag);
     }
 
-    const totalsLine = el('p', { className: 'muted tabular-nums' });
-    totalsLine.style.margin = '0';
-    totalsLine.style.fontSize = '0.8125rem';
+    const top = el('div', { className: 'kpi-card-top' }, headerRow, kpiRow);
 
-    const lentSpan = el('span', { textContent: `${formatCents(lentCents)} lent` });
-    if (lentCents > 0) {
-      lentSpan.style.color = 'var(--positive, #059669)';
-      lentSpan.style.fontWeight = '500';
-    }
-    const borrowedSpan = el('span', { textContent: `${formatCents(borrowedCents)} borrowed` });
-    if (borrowedCents > 0) {
-      borrowedSpan.style.color = 'var(--negative, #DC2626)';
-      borrowedSpan.style.fontWeight = '500';
-    }
+    const lentTile = el(
+      'div',
+      { className: 'sub-tile-stack' },
+      el('p', { className: 'sub-tile-label', textContent: 'Pending lent' }),
+      el('p', {
+        className: `sub-tile-val tabular-nums ${lentCents > 0 ? 'text-positive' : ''}`.trim(),
+        textContent: formatCents(lentCents),
+      })
+    );
 
-    totalsLine.appendChild(lentSpan);
-    totalsLine.appendChild(document.createTextNode(', '));
-    totalsLine.appendChild(borrowedSpan);
+    const borrowedTile = el(
+      'div',
+      { className: 'sub-tile-stack' },
+      el('p', { className: 'sub-tile-label', textContent: 'Pending borrowed' }),
+      el('p', {
+        className: `sub-tile-val tabular-nums ${borrowedCents > 0 ? 'text-negative' : ''}`.trim(),
+        textContent: formatCents(borrowedCents),
+      })
+    );
 
-    const cell = el('section', { className: 'kpi-cell' }, headerRow, kpiLine, totalsLine);
-    cell.style.padding = '20px 24px';
-    cell.style.display = 'flex';
-    cell.style.flexDirection = 'column';
-    cell.style.gap = '10px';
-    return cell;
+    const tiles = el('div', { className: 'sub-tile-grid' }, lentTile, borrowedTile);
+    return el('article', { className: 'card kpi-card' }, top, tiles);
   }
 
   function buildEmptyState(titleText, subtitleText) {
     const { el } = window.LedgerUtils;
     const titleEl = el('p', { textContent: titleText });
     titleEl.style.margin = '0 0 4px 0';
-    titleEl.style.fontWeight = '500';
-    titleEl.style.color = 'var(--text-primary, #0F172A)';
+    titleEl.style.fontWeight = '600';
 
     const subEl = subtitleText ? el('p', { className: 'muted', textContent: subtitleText }) : null;
     if (subEl) {
       subEl.style.margin = '0';
       subEl.style.fontSize = '0.875rem';
     }
-
-    const box = el('div', { className: 'empty-state' }, titleEl, subEl);
-    box.style.padding = '28px 16px';
-    box.style.textAlign = 'center';
-    return box;
+    return el('div', { className: 'empty-state' }, titleEl, subEl);
   }
 
-  function buildCategoryChartCard(summary) {
+  function buildCategoryChartCard(summary, month) {
     const { el, formatCents } = window.LedgerUtils;
     const byCategory = Array.isArray(summary?.byCategory) ? summary.byCategory : [];
     const totalCents = Number(summary?.total_cents || 0);
@@ -531,22 +503,27 @@
     const card = el('article', { className: 'card' });
     card.style.display = 'flex';
     card.style.flexDirection = 'column';
-    card.style.gap = '16px';
+    card.style.gap = '20px';
 
-    const header = el('div', {});
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-    header.style.alignItems = 'baseline';
-    const title = el('h3', { textContent: 'Spending by Category' });
-    title.style.margin = '0';
+    const titleWrap = el(
+      'div',
+      {},
+      el('h3', { className: 'section-title', textContent: 'Spending by Category' }),
+      el('p', {
+        className: 'muted',
+        textContent: `${formatMonthLabel(month)} breakdown`,
+        style: 'margin: 2px 0 0 0; font-size: 0.75rem;',
+      })
+    );
     const totalLabel = el('span', {
-      className: 'muted tabular-nums',
+      className: 'tabular-nums',
       textContent: formatCents(totalCents),
     });
-    totalLabel.style.fontSize = '0.875rem';
+    totalLabel.style.fontFamily = 'var(--font-headline)';
+    totalLabel.style.fontSize = '1rem';
     totalLabel.style.fontWeight = '600';
-    header.appendChild(title);
-    header.appendChild(totalLabel);
+
+    const header = el('header', { className: 'kpi-head' }, titleWrap, totalLabel);
     card.appendChild(header);
 
     if (byCategory.length === 0) {
@@ -559,14 +536,20 @@
       return { card, canvas: null, items: [] };
     }
 
-    const chartBox = el('div', { className: 'chart-box' });
-    chartBox.style.position = 'relative';
+    const chartBox = el('div', { className: 'chart-box-doughnut' });
     const canvas = el('canvas');
     canvas.setAttribute('aria-label', 'Doughnut chart showing personal spending by category');
     chartBox.appendChild(canvas);
-    card.appendChild(chartBox);
+    chartBox.appendChild(
+      el(
+        'div',
+        { className: 'doughnut-center' },
+        el('span', { className: 'doughnut-center-val tabular-nums', textContent: formatCents(totalCents) }),
+        el('span', { className: 'doughnut-center-label', textContent: 'Total' })
+      )
+    );
 
-    const list = el('ul');
+    const list = el('ul', { className: 'ledger-divide' });
     list.style.listStyle = 'none';
     list.style.padding = '0';
     list.style.margin = '0';
@@ -577,8 +560,8 @@
 
       const dot = el('span');
       dot.style.display = 'inline-block';
-      dot.style.width = '8px';
-      dot.style.height = '8px';
+      dot.style.width = '10px';
+      dot.style.height = '10px';
       dot.style.borderRadius = '999px';
       dot.style.backgroundColor = color;
       dot.style.flexShrink = '0';
@@ -586,16 +569,28 @@
       const left = el('span', {}, dot, el('span', { textContent: item.category }));
       left.style.display = 'inline-flex';
       left.style.alignItems = 'center';
-      left.style.gap = '8px';
+      left.style.gap = '10px';
       left.style.fontSize = '0.875rem';
 
-      const right = el('span', {
+      const amtSpan = el('span', {
         className: 'tabular-nums',
-        textContent: `${formatCents(item.total_cents)} (${pct}%)`,
+        textContent: formatCents(item.total_cents),
       });
-      right.style.fontSize = '0.875rem';
-      right.style.fontWeight = '500';
-      right.style.color = 'var(--text-secondary, #475569)';
+      amtSpan.style.fontWeight = '600';
+      amtSpan.style.fontSize = '0.875rem';
+
+      const pctSpan = el('span', {
+        className: 'muted tabular-nums',
+        textContent: `${pct}%`,
+      });
+      pctSpan.style.fontSize = '0.75rem';
+      pctSpan.style.minWidth = '32px';
+      pctSpan.style.textAlign = 'right';
+
+      const right = el('span', {}, amtSpan, pctSpan);
+      right.style.display = 'inline-flex';
+      right.style.alignItems = 'center';
+      right.style.gap = '10px';
 
       const row = el('li', {}, left, right);
       row.style.display = 'flex';
@@ -603,41 +598,42 @@
       row.style.alignItems = 'center';
       row.style.gap = '8px';
       row.style.padding = '8px 0';
-      if (index > 0) {
-        row.style.borderTop = '1px solid #F1F5F9';
-      }
       list.appendChild(row);
     });
 
-    card.appendChild(list);
+    card.appendChild(el('div', { className: 'chart-split' }, chartBox, list));
     return { card, canvas, items: byCategory };
   }
 
-  function buildDailyChartCard(summary) {
+  function buildDailyChartCard(summary, month) {
     const { el } = window.LedgerUtils;
     const dailySeries = Array.isArray(summary?.dailySeries) ? summary.dailySeries : [];
 
     const card = el('article', { className: 'card' });
     card.style.display = 'flex';
     card.style.flexDirection = 'column';
-    card.style.gap = '16px';
+    card.style.gap = '20px';
 
-    const header = el('div', {});
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-    header.style.alignItems = 'baseline';
-    const title = el('h3', { textContent: 'Daily Spending' });
-    title.style.margin = '0';
-    const subtitle = el('span', {
-      className: 'muted',
-      textContent:
-        dailySeries.length > 0
-          ? `${dailySeries.length} ${dailySeries.length === 1 ? 'day' : 'days'} with spending`
-          : '',
-    });
-    subtitle.style.fontSize = '0.8125rem';
-    header.appendChild(title);
-    header.appendChild(subtitle);
+    const titleWrap = el(
+      'div',
+      {},
+      el('h3', { className: 'section-title', textContent: 'Daily Spending' }),
+      el('p', {
+        className: 'muted',
+        textContent: formatMonthLabel(month),
+        style: 'margin: 2px 0 0 0; font-size: 0.75rem;',
+      })
+    );
+
+    const header = el('header', { className: 'kpi-head' }, titleWrap);
+    if (dailySeries.length > 0) {
+      header.appendChild(
+        el('span', {
+          className: 'badge badge-neutral tabular-nums',
+          textContent: `${dailySeries.length} active ${dailySeries.length === 1 ? 'day' : 'days'}`,
+        })
+      );
+    }
     card.appendChild(header);
 
     if (dailySeries.length === 0) {
@@ -651,7 +647,6 @@
     }
 
     const chartBox = el('div', { className: 'chart-box' });
-    chartBox.style.position = 'relative';
     const canvas = el('canvas');
     canvas.setAttribute('aria-label', 'Bar chart showing daily personal spending this month');
     chartBox.appendChild(canvas);
@@ -686,16 +681,13 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          cutout: '74%',
+          cutout: '72%',
           plugins: {
-            legend: {
-              display: false,
-            },
+            legend: { display: false },
             tooltip: {
               callbacks: {
                 label(context) {
-                  const rawCents = Number(context.raw || 0);
-                  return ` ${context.label}: ${formatCents(rawCents)}`;
+                  return ` ${context.label}: ${formatCents(Number(context.raw || 0))}`;
                 },
               },
             },
@@ -713,9 +705,9 @@
             {
               label: 'Daily Spending',
               data: dailySeries.map((item) => item.total_cents / 100),
-              backgroundColor: '#2563EB',
+              backgroundColor: '#005C55',
               borderRadius: 4,
-              maxBarThickness: 24,
+              maxBarThickness: 28,
             },
           ],
         },
@@ -723,41 +715,28 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: {
-              display: false,
-            },
+            legend: { display: false },
             tooltip: {
               callbacks: {
                 label(context) {
                   const item = dailySeries[context.dataIndex];
-                  const cents = item ? item.total_cents : 0;
-                  return ` ${formatCents(cents)}`;
+                  return ` ${formatCents(item ? item.total_cents : 0)}`;
                 },
               },
             },
           },
           scales: {
             x: {
-              border: {
-                display: false,
-              },
-              grid: {
-                display: false,
-              },
-              ticks: {
-                color: '#64748B',
-              },
+              border: { display: false },
+              grid: { display: false },
+              ticks: { color: '#3E4947' },
             },
             y: {
               beginAtZero: true,
-              border: {
-                display: false,
-              },
-              grid: {
-                color: '#F1F5F9',
-              },
+              border: { display: false },
+              grid: { color: '#EBEFED' },
               ticks: {
-                color: '#64748B',
+                color: '#3E4947',
                 callback(value) {
                   return `$${value}`;
                 },
@@ -773,80 +752,77 @@
     const { el, formatCents } = window.LedgerUtils;
     const recent = Array.isArray(expenses) ? expenses.slice(0, 5) : [];
 
-    const wrapper = el('section', {});
-    wrapper.style.display = 'flex';
-    wrapper.style.flexDirection = 'column';
-    wrapper.style.gap = '10px';
+    const card = el('section', { className: 'card' });
+    card.style.display = 'flex';
+    card.style.flexDirection = 'column';
+    card.style.gap = '12px';
 
-    const header = el('div', {});
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-    header.style.alignItems = 'center';
-    header.style.gap = '12px';
-
-    const title = el('h3', { textContent: 'Recent Spending' });
-    title.style.margin = '0';
-    title.style.fontSize = '1rem';
-
-    header.appendChild(title);
-    header.appendChild(createHeaderLink('View all →', () => ctx.navigate('personal')));
-    wrapper.appendChild(header);
-
-    const ledger = el('div', { className: 'ledger-list' });
+    const header = el(
+      'header',
+      { className: 'kpi-head' },
+      el('h3', { className: 'section-title', textContent: 'Recent Spending' }),
+      createHeaderLink('View all', () => ctx.navigate('personal'))
+    );
+    card.appendChild(header);
 
     if (recent.length === 0) {
-      ledger.appendChild(
+      card.appendChild(
         buildEmptyState(
           'No recent personal expenses',
           'Use "+ Add Expense" above to log your first purchase.'
         )
       );
-      wrapper.appendChild(ledger);
-      return wrapper;
+      return card;
     }
 
-    recent.forEach((expense, idx) => {
+    const list = el('div', { className: 'ledger-divide' });
+    recent.forEach((expense) => {
       const hasNote = expense.note && expense.note.trim();
       const titleText = hasNote ? expense.note.trim() : expense.category;
-
-      const mainLine = el('div', { textContent: titleText });
-      mainLine.style.fontWeight = '500';
-      mainLine.style.color = 'var(--text-primary, #0F172A)';
-
       const metaText = hasNote
-        ? `${expense.category}, ${formatDateLabel(expense.expense_date)}`
+        ? `${expense.category} · ${formatDateLabel(expense.expense_date)}`
         : formatDateLabel(expense.expense_date);
-      const metaLine = el('div', { className: 'muted', textContent: metaText });
-      metaLine.style.fontSize = '0.8125rem';
 
-      const leftCol = el('div', {}, mainLine, metaLine);
-      leftCol.style.display = 'flex';
-      leftCol.style.flexDirection = 'column';
-      leftCol.style.gap = '2px';
+      const iconTile = el(
+        'span',
+        { className: 'icon-tile' },
+        makeIcon(CATEGORY_ICONS[expense.category] || 'receipt_long')
+      );
+
+      const titleEl = el('p', { textContent: titleText });
+      titleEl.style.margin = '0';
+      titleEl.style.fontWeight = '600';
+      titleEl.style.fontSize = '0.9375rem';
+
+      const metaEl = el('p', { className: 'muted', textContent: metaText });
+      metaEl.style.margin = '0';
+      metaEl.style.fontSize = '0.75rem';
+
+      const leftGroup = el('div', {}, iconTile, el('div', {}, titleEl, metaEl));
+      leftGroup.style.display = 'flex';
+      leftGroup.style.alignItems = 'center';
+      leftGroup.style.gap = '12px';
+      leftGroup.style.minWidth = '0';
 
       const amountEl = el('span', {
         className: 'tabular-nums',
         textContent: formatCents(expense.amount_cents),
       });
+      amountEl.style.fontFamily = 'var(--font-headline)';
       amountEl.style.fontWeight = '600';
-      amountEl.style.fontSize = '0.9375rem';
-      amountEl.style.color = 'var(--text-primary, #0F172A)';
+      amountEl.style.fontSize = '1rem';
 
-      const row = el('div', { className: 'ledger-row' }, leftCol, amountEl);
+      const row = el('div', {}, leftGroup, amountEl);
       row.style.display = 'flex';
       row.style.justifyContent = 'space-between';
       row.style.alignItems = 'center';
       row.style.gap = '12px';
-      row.style.padding = '14px 20px';
-      if (idx > 0) {
-        row.style.borderTop = '1px solid #F1F5F9';
-      }
-
-      ledger.appendChild(row);
+      row.style.padding = '12px 0';
+      list.appendChild(row);
     });
 
-    wrapper.appendChild(ledger);
-    return wrapper;
+    card.appendChild(list);
+    return card;
   }
 
   async function render(containerEl, ctx) {
@@ -881,41 +857,38 @@
         className: 'muted',
         textContent: formatMonthLabel(month),
       });
-      subtitle.style.margin = '4px 0 0 0';
+      subtitle.style.margin = '2px 0 0 0';
 
-      const titleBlock = el('div', {}, heading, subtitle);
-
-      const addExpenseBtn = el('button', {
-        type: 'button',
-        className: 'btn btn-primary',
-        textContent: '+ Add Expense',
-      });
+      const addExpenseBtn = el(
+        'button',
+        { type: 'button', className: 'btn btn-primary' },
+        makeIcon('add'),
+        el('span', { textContent: 'Add Expense' })
+      );
       addExpenseBtn.addEventListener('click', () => openQuickAddExpenseDialog(ctx));
 
-      const topBar = el('div', { className: 'dashboard-header' }, titleBlock, addExpenseBtn);
-      topBar.style.display = 'flex';
-      topBar.style.justifyContent = 'space-between';
-      topBar.style.alignItems = 'center';
-      topBar.style.flexWrap = 'wrap';
-      topBar.style.gap = '14px';
-      topBar.style.marginBottom = '0';
-
-      const kpiStrip = el(
+      const topBar = el(
         'div',
-        { className: 'kpi-strip' },
-        buildBudgetCell(budget, ctx),
-        buildGroupNetCell(settlementsSummary, ctx),
-        buildLoansCell(loansData, ctx)
+        { className: 'dashboard-header' },
+        el('div', {}, heading, subtitle),
+        addExpenseBtn
       );
 
-      const categoryCardObj = buildCategoryChartCard(summary);
-      const dailyCardObj = buildDailyChartCard(summary);
+      const kpiGrid = el(
+        'div',
+        { className: 'kpi-grid-3' },
+        buildBudgetCard(budget, ctx),
+        buildGroupNetCard(settlementsSummary, ctx),
+        buildLoansCard(loansData, ctx)
+      );
 
-      const chartsGrid = el('div', { className: 'grid-cards' }, categoryCardObj.card, dailyCardObj.card);
+      const categoryCardObj = buildCategoryChartCard(summary, month);
+      const dailyCardObj = buildDailyChartCard(summary, month);
+      const chartsGrid = el('div', { className: 'grid-2' }, categoryCardObj.card, dailyCardObj.card);
 
       const recentSection = buildRecentSpendingSection(expensesData?.expenses, ctx);
 
-      const stack = el('div', {}, topBar, kpiStrip, chartsGrid, recentSection);
+      const stack = el('div', {}, topBar, kpiGrid, chartsGrid, recentSection);
       stack.style.display = 'flex';
       stack.style.flexDirection = 'column';
       stack.style.gap = '24px';

@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LedgerHub — Student Personal &amp; Shared Finance</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230F172A'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-size='17' font-weight='700'>L</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23005C55'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='system-ui,sans-serif' font-size='17' font-weight='700'>L</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <script src="/js/utils.js" defer></script>
@@ -18,99 +22,116 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <header class="app-header">
-    <div class="container header-inner">
-      <div class="brand-group">
-        <h1 class="brand">LedgerHub</h1>
-        <span id="health-badge" class="badge badge-pending hidden">Connecting...</span>
-      </div>
-
-      <nav aria-label="Primary" class="app-nav">
-        <button type="button" class="app-nav-btn" data-view="overview" aria-current="page">
-          <span class="app-nav-label">Overview</span>
-        </button>
-        <button type="button" class="app-nav-btn" data-view="personal">
-          <span class="app-nav-label">Personal</span>
-        </button>
-        <button type="button" class="app-nav-btn" data-view="groups">
-          <span class="app-nav-label">Groups</span>
-        </button>
-        <button type="button" class="app-nav-btn" data-view="loans">
-          <span class="app-nav-label">Loans</span>
-        </button>
-      </nav>
-
-      <div id="user-bar" class="user-bar hidden">
-        <span id="user-display" class="user-name"></span>
-        <button id="logout-btn" type="button" class="btn btn-ghost btn-sm">Log Out</button>
-      </div>
-    </div>
-  </header>
-
-  <main id="main-content" class="container main-content" tabindex="-1">
-    <section id="auth-view" class="auth-shell" aria-label="Account access">
-      <div class="auth-intro">
-        <h2>Student money, minus the mess.</h2>
-        <p class="muted">Track your monthly budget, split group costs fairly, and stay on top of friend loans.</p>
-      </div>
-
-      <div class="card auth-card">
-        <div class="tab-row" role="tablist" aria-label="Authentication mode">
-          <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="login-form">Log In</button>
-          <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="register-form">Create Account</button>
+  <div class="page-frame">
+    <header class="app-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <a href="#overview" class="brand-link">
+            <span class="brand-badge" aria-hidden="true">
+              <span class="material-symbols-outlined">account_balance_wallet</span>
+            </span>
+            <span class="brand">LedgerHub</span>
+          </a>
+          <span id="health-badge" class="badge badge-pending hidden">Connecting...</span>
         </div>
 
-        <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+        <nav aria-label="Primary" class="app-nav">
+          <button type="button" class="app-nav-btn" data-view="overview" aria-current="page">
+            <span class="material-symbols-outlined app-nav-icon" aria-hidden="true">dashboard</span>
+            <span class="app-nav-label">Overview</span>
+          </button>
+          <button type="button" class="app-nav-btn" data-view="personal">
+            <span class="material-symbols-outlined app-nav-icon" aria-hidden="true">receipt_long</span>
+            <span class="app-nav-label">Personal</span>
+          </button>
+          <button type="button" class="app-nav-btn" data-view="groups">
+            <span class="material-symbols-outlined app-nav-icon" aria-hidden="true">group</span>
+            <span class="app-nav-label">Groups</span>
+          </button>
+          <button type="button" class="app-nav-btn" data-view="loans">
+            <span class="material-symbols-outlined app-nav-icon" aria-hidden="true">handshake</span>
+            <span class="app-nav-label">Loans</span>
+          </button>
+        </nav>
 
-        <form id="login-form" class="form-stack">
-          <div class="field">
-            <label for="login-email">Email</label>
-            <input id="login-email" name="email" type="email" autocomplete="email" required placeholder="you@university.edu" />
+        <div id="user-bar" class="user-bar hidden">
+          <div id="user-display" class="user-meta">
+            <span id="user-name-text" class="user-name"></span>
+            <span id="user-email-text" class="user-email"></span>
           </div>
-          <div class="field">
-            <label for="login-password">Password</label>
-            <div class="password-wrap">
-              <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" />
-              <button type="button" class="password-toggle" data-toggle-password="login-password" aria-controls="login-password" aria-pressed="false" aria-label="Show password">Show</button>
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block">Log In</button>
-        </form>
-
-        <form id="register-form" class="form-stack hidden">
-          <div class="field">
-            <label for="register-name">Full Name</label>
-            <input id="register-name" name="name" type="text" autocomplete="name" required placeholder="Alex Rivera" />
-          </div>
-          <div class="field">
-            <label for="register-email">Email</label>
-            <input id="register-email" name="email" type="email" autocomplete="email" required placeholder="you@university.edu" />
-          </div>
-          <div class="field">
-            <label for="register-password">Password</label>
-            <div class="password-wrap">
-              <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="Minimum 8 characters" />
-              <button type="button" class="password-toggle" data-toggle-password="register-password" aria-controls="register-password" aria-pressed="false" aria-label="Show password">Show</button>
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
-        </form>
+          <button id="logout-btn" type="button" class="btn btn-secondary btn-sm">Log Out</button>
+        </div>
       </div>
-    </section>
+    </header>
 
-    <section id="app-shell" class="app-shell hidden" aria-label="LedgerHub Workspace">
-      <div id="view-overview" class="app-view" data-view-panel="overview"></div>
-      <div id="view-personal" class="app-view hidden" data-view-panel="personal"></div>
-      <div id="view-groups" class="app-view hidden" data-view-panel="groups"></div>
-      <div id="view-loans" class="app-view hidden" data-view-panel="loans"></div>
-    </section>
-  </main>
+    <main id="main-content" class="container main-content" tabindex="-1">
+      <section id="auth-view" class="auth-shell" aria-label="Account access">
+        <div class="auth-intro">
+          <h1 class="auth-title">Student money, minus the mess.</h1>
+          <p class="auth-subtitle">Track your monthly budget, split group costs fairly, and stay on top of friend loans.</p>
+        </div>
+
+        <div class="card auth-card">
+          <div class="tab-row" role="tablist" aria-label="Account access">
+            <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="login-form">Log In</button>
+            <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="register-form">Create Account</button>
+          </div>
+
+          <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+
+          <form id="login-form" class="form-stack">
+            <div class="field">
+              <label for="login-email">Email</label>
+              <input id="login-email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="alex.rivera@university.edu" />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="password-wrap">
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Enter your password" />
+                <button type="button" class="password-toggle" data-toggle-password="login-password" aria-controls="login-password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Log In</button>
+          </form>
+
+          <form id="register-form" class="form-stack hidden">
+            <div class="field">
+              <label for="register-name">Full Name</label>
+              <input id="register-name" name="name" type="text" autocomplete="name" required placeholder="Alex Rivera" />
+            </div>
+            <div class="field">
+              <label for="register-email">Email</label>
+              <input id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="alex.rivera@university.edu" />
+            </div>
+            <div class="field">
+              <label for="register-password">Password</label>
+              <div class="password-wrap">
+                <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="Minimum 8 characters" />
+                <button type="button" class="password-toggle" data-toggle-password="register-password" aria-controls="register-password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <span class="field-hint">Must be at least 8 characters.</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="app-shell" class="app-shell hidden" aria-label="LedgerHub Workspace">
+        <div id="view-overview" class="app-view" data-view-panel="overview"></div>
+        <div id="view-personal" class="app-view hidden" data-view-panel="personal"></div>
+        <div id="view-groups" class="app-view hidden" data-view-panel="groups"></div>
+        <div id="view-loans" class="app-view hidden" data-view-panel="loans"></div>
+      </section>
+    </main>
+  </div>
 
   <dialog id="app-dialog" class="app-dialog" aria-labelledby="app-dialog-title">
     <div class="dialog-panel">
       <div class="dialog-header">
         <h2 id="app-dialog-title" class="dialog-title"></h2>
-        <button id="app-dialog-close" type="button" class="btn btn-ghost btn-sm dialog-close" aria-label="Close dialog">&times;</button>
+        <button id="app-dialog-close" type="button" class="btn btn-ghost btn-sm dialog-close" aria-label="Close dialog">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
       </div>
       <div id="app-dialog-body" class="dialog-body"></div>
     </div>

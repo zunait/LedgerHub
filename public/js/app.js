@@ -208,25 +208,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderAuthShell(user) {
     ctx.user = user || null;
+    const nameEl = document.getElementById('user-name-text');
+    const emailEl = document.getElementById('user-email-text');
 
     if (ctx.user) {
+      document.body.classList.add('is-authenticated');
       clearAuthError();
       authView?.classList.add('hidden');
       appShell?.classList.remove('hidden');
       userBar?.classList.remove('hidden');
-      if (userDisplay) {
+      if (nameEl && emailEl) {
+        nameEl.textContent = ctx.user.name || '';
+        emailEl.textContent = ctx.user.email || '';
+      } else if (userDisplay) {
         userDisplay.textContent = ctx.user.email
           ? `${ctx.user.name} (${ctx.user.email})`
           : ctx.user.name;
       }
     } else {
+      document.body.classList.remove('is-authenticated');
       if (window.LedgerUtils && typeof window.LedgerUtils.closeDialog === 'function') {
         window.LedgerUtils.closeDialog();
       }
       authView?.classList.remove('hidden');
       appShell?.classList.add('hidden');
       userBar?.classList.add('hidden');
-      if (userDisplay) {
+      if (nameEl && emailEl) {
+        nameEl.textContent = '';
+        emailEl.textContent = '';
+      } else if (userDisplay) {
         userDisplay.textContent = '';
       }
       ctx.activeView = 'overview';

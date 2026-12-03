@@ -13,7 +13,29 @@
     'Other',
   ];
 
+  const CATEGORY_ICONS = {
+    'Food & Dining': 'restaurant',
+    'Coffee & Snacks': 'local_cafe',
+    Groceries: 'shopping_bag',
+    Transport: 'directions_bus',
+    'Textbooks & Study': 'menu_book',
+    'Rent & Utilities': 'home',
+    Entertainment: 'movie',
+    Health: 'favorite',
+    Other: 'receipt_long',
+  };
+
   let activeRenderToken = 0;
+
+  function makeIcon(name) {
+    const { el } = window.LedgerUtils;
+    const span = el('span', {
+      className: 'material-symbols-outlined',
+      textContent: name,
+    });
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  }
 
   function formatMonthLabel(monthStr) {
     if (typeof monthStr !== 'string' || !/^\d{4}-\d{2}$/.test(monthStr)) {
@@ -121,7 +143,7 @@
       type: 'text',
       placeholder: 'Optional note (e.g. Trader Joe’s groceries)',
     });
-    const noteLabel = el('label', { textContent: 'Note (optional)' });
+    const noteLabel = el('label', { textContent: 'Note (Optional)' });
     noteLabel.htmlFor = 'personal-expense-note';
     const noteField = el('div', { className: 'field' }, noteLabel, noteInput);
 
@@ -135,14 +157,14 @@
     const submitBtn = el('button', {
       type: 'submit',
       className: 'btn btn-primary',
-      textContent: 'Add Expense',
+      textContent: 'Save Expense',
     });
 
     const actions = el('div', {}, cancelBtn, submitBtn);
     actions.style.display = 'flex';
     actions.style.justifyContent = 'flex-end';
     actions.style.gap = '10px';
-    actions.style.marginTop = '6px';
+    actions.style.marginTop = '4px';
 
     const form = el(
       'form',
@@ -212,11 +234,11 @@
         errorBox.classList.remove('hidden');
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Add Expense';
+        submitBtn.textContent = 'Save Expense';
       }
     });
 
-    openDialog('Add Personal Expense', form);
+    openDialog('Add Expense', form);
     amountInput.focus();
   }
 
@@ -233,17 +255,12 @@
     const card = el('article', { className: 'card' });
     card.style.display = 'flex';
     card.style.flexDirection = 'column';
-    card.style.gap = '12px';
+    card.style.gap = '14px';
 
-    const headerRow = el('div', {});
-    headerRow.style.display = 'flex';
-    headerRow.style.justifyContent = 'space-between';
-    headerRow.style.alignItems = 'center';
-    headerRow.style.flexWrap = 'wrap';
-    headerRow.style.gap = '10px';
-
-    const title = el('h3', { textContent: `Monthly Budget for ${formatMonthLabel(month)}` });
-    title.style.margin = '0';
+    const title = el('h3', {
+      className: 'section-title',
+      textContent: `Monthly Budget for ${formatMonthLabel(month)}`,
+    });
 
     const editToggleBtn = el('button', {
       type: 'button',
@@ -252,81 +269,11 @@
     });
     editToggleBtn.setAttribute('aria-expanded', 'false');
 
-    headerRow.appendChild(title);
-    headerRow.appendChild(editToggleBtn);
+    const headerRow = el('div', { className: 'kpi-head' }, title, editToggleBtn);
     card.appendChild(headerRow);
-
-    const kpiLine = el('p', { className: 'kpi tabular-nums' });
-    kpiLine.style.margin = '0';
-    kpiLine.appendChild(document.createTextNode(formatCents(spentCents)));
-    kpiLine.appendChild(
-      el('span', {
-        className: 'kpi-sub',
-        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' spent, no monthly limit set',
-      })
-    );
-    card.appendChild(kpiLine);
-
-    if (hasLimit) {
-      const track = el('div', { className: 'progress-track' });
-      track.style.width = '100%';
-      track.style.height = '8px';
-      track.style.borderRadius = '999px';
-      track.style.backgroundColor = 'var(--bg-muted, #F1F5F9)';
-      track.style.overflow = 'hidden';
-
-      const fill = el('div', { className: 'progress-fill' });
-      fill.style.height = '100%';
-      fill.style.width = `${Math.min(100, Math.max(0, percentUsed))}%`;
-      fill.style.borderRadius = '999px';
-      fill.style.transition = 'width 200ms ease';
-
-      if (warningState === 'over_limit') {
-        fill.classList.add('is-over', 'over');
-        fill.style.backgroundColor = 'var(--negative, #DC2626)';
-      } else if (warningState === 'near_limit') {
-        fill.classList.add('is-warning', 'warning');
-        fill.style.backgroundColor = 'var(--warning, #D97706)';
-      } else {
-        fill.style.backgroundColor = 'var(--accent-primary, #2563EB)';
-      }
-
-      track.appendChild(fill);
-      card.appendChild(track);
-
-      const remaining = limitCents - spentCents;
-      const summaryLine = el('p', {
-        className: 'muted tabular-nums',
-        textContent:
-          remaining >= 0
-            ? `${percentUsed}% used, ${formatCents(remaining)} remaining`
-            : `${formatCents(Math.abs(remaining))} over your ${formatCents(limitCents)} limit`,
-      });
-      summaryLine.style.margin = '0';
-      summaryLine.style.fontSize = '0.875rem';
-      card.appendChild(summaryLine);
-
-      if (warningState === 'near_limit' || warningState === 'over_limit') {
-        const isOver = warningState === 'over_limit';
-        const banner = el('div', {
-          className: isOver ? 'alert alert-error' : 'alert alert-warning',
-          textContent: isOver
-            ? `You have reached or exceeded your budget for ${formatMonthLabel(month)} (${percentUsed}% used).`
-            : `Approaching your monthly budget limit (${percentUsed}% used).`,
-        });
-        banner.style.marginBottom = '0';
-        if (!isOver) {
-          banner.style.backgroundColor = 'var(--warning-bg, #FFFBEB)';
-          banner.style.color = 'var(--warning, #D97706)';
-          banner.style.border = '1px solid #FDE68A';
-        }
-        card.appendChild(banner);
-      }
-    }
 
     const budgetError = el('div', { className: 'alert alert-error hidden' });
     budgetError.setAttribute('role', 'alert');
-    budgetError.style.marginBottom = '0';
 
     const budgetInput = el('input', {
       id: 'personal-budget-limit',
@@ -338,13 +285,13 @@
     });
     budgetInput.setAttribute('inputmode', 'decimal');
 
-    const budgetLabel = el('label', { textContent: 'Monthly Limit ($)' });
+    const budgetLabel = el('label', { textContent: 'Monthly Limit ($):' });
     budgetLabel.htmlFor = 'personal-budget-limit';
 
     const saveBudgetBtn = el('button', {
       type: 'submit',
       className: 'btn btn-primary btn-sm',
-      textContent: 'Save Budget',
+      textContent: 'Save',
     });
 
     const cancelBudgetBtn = el('button', {
@@ -353,19 +300,17 @@
       textContent: 'Cancel',
     });
 
-    const inputRow = el('div', {}, budgetInput, saveBudgetBtn, cancelBudgetBtn);
+    const inputRow = el('div', {}, budgetLabel, budgetInput, saveBudgetBtn, cancelBudgetBtn);
     inputRow.style.display = 'flex';
     inputRow.style.flexWrap = 'wrap';
     inputRow.style.alignItems = 'center';
     inputRow.style.gap = '10px';
-    budgetInput.style.flex = '1 1 160px';
-    budgetInput.style.maxWidth = '240px';
+    budgetInput.style.width = '140px';
+    budgetInput.style.minHeight = '38px';
+    budgetInput.style.padding = '6px 12px';
 
-    const budgetField = el('div', { className: 'field' }, budgetLabel, inputRow);
-
-    const inlineForm = el('form', { className: 'form-stack hidden' }, budgetError, budgetField);
-    inlineForm.style.paddingTop = '12px';
-    inlineForm.style.borderTop = '1px solid #F1F5F9';
+    const inlineForm = el('form', { className: 'sub-tile-stack form-stack hidden' }, budgetError, inputRow);
+    inlineForm.style.border = '1px solid var(--border-subtle)';
     inlineForm.setAttribute('novalidate', 'true');
 
     function setEditorOpen(isOpen) {
@@ -380,8 +325,7 @@
     }
 
     editToggleBtn.addEventListener('click', () => {
-      const currentlyHidden = inlineForm.classList.contains('hidden');
-      setEditorOpen(currentlyHidden);
+      setEditorOpen(inlineForm.classList.contains('hidden'));
     });
 
     cancelBudgetBtn.addEventListener('click', () => {
@@ -419,11 +363,70 @@
         budgetError.classList.remove('hidden');
       } finally {
         saveBudgetBtn.disabled = false;
-        saveBudgetBtn.textContent = 'Save Budget';
+        saveBudgetBtn.textContent = 'Save';
       }
     });
 
     card.appendChild(inlineForm);
+
+    const kpiLine = el('p', { className: 'kpi tabular-nums' });
+    kpiLine.appendChild(document.createTextNode(formatCents(spentCents)));
+    kpiLine.appendChild(
+      el('span', {
+        className: 'kpi-sub',
+        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' spent · no monthly limit set',
+      })
+    );
+
+    if (hasLimit) {
+      const remaining = limitCents - spentCents;
+      const summaryText =
+        remaining >= 0
+          ? `${formatCents(remaining)} remaining (${percentUsed}% used)`
+          : `${formatCents(Math.abs(remaining))} over limit (${percentUsed}% used)`;
+      const summarySpan = el('span', {
+        className: 'muted tabular-nums',
+        textContent: summaryText,
+      });
+      summarySpan.style.fontWeight = '600';
+
+      const kpiRow = el('div', { className: 'kpi-head' }, kpiLine, summarySpan);
+      kpiRow.style.flexWrap = 'wrap';
+      card.appendChild(kpiRow);
+
+      const track = el('div', { className: 'progress-track' });
+      track.style.height = '12px';
+      const fill = el('div', { className: 'progress-fill' });
+      fill.style.width = `${Math.min(100, Math.max(0, percentUsed))}%`;
+      if (warningState === 'over_limit') {
+        fill.classList.add('is-over', 'over');
+      } else if (warningState === 'near_limit') {
+        fill.classList.add('is-warning', 'warning');
+      }
+      track.appendChild(fill);
+      card.appendChild(track);
+
+      if (warningState === 'near_limit' || warningState === 'over_limit') {
+        const isOver = warningState === 'over_limit';
+        const banner = el(
+          'div',
+          {
+            className: isOver ? 'alert alert-error' : 'alert alert-warning',
+          },
+          makeIcon(isOver ? 'error' : 'warning'),
+          el('span', {
+            textContent: isOver
+              ? `You have reached or exceeded your budget for ${formatMonthLabel(month)} (${percentUsed}% used).`
+              : `Approaching your monthly budget limit (${percentUsed}% used).`,
+          })
+        );
+        banner.setAttribute('role', 'status');
+        card.appendChild(banner);
+      }
+    } else {
+      card.appendChild(kpiLine);
+    }
+
     return card;
   }
 
@@ -433,113 +436,106 @@
     const items = Array.isArray(expenses) ? expenses : [];
     const totalCents = items.reduce((sum, exp) => sum + Number(exp.amount_cents || 0), 0);
 
-    const section = el('section', {});
-    section.style.display = 'flex';
-    section.style.flexDirection = 'column';
-    section.style.gap = '10px';
-
-    const header = el('div', {});
-    header.style.display = 'flex';
-    header.style.justifyContent = 'space-between';
-    header.style.alignItems = 'baseline';
-    header.style.flexWrap = 'wrap';
-    header.style.gap = '8px';
+    const card = el('section', { className: 'card' });
+    card.style.display = 'flex';
+    card.style.flexDirection = 'column';
+    card.style.gap = '12px';
 
     const title = el('h3', {
+      className: 'section-title tabular-nums',
       textContent: `Expenses (${items.length})`,
     });
-    title.style.margin = '0';
-    title.style.fontSize = '1rem';
 
     const totalEl = el('span', {
-      className: 'muted tabular-nums',
+      className: 'tabular-nums',
       textContent: `Total ${formatCents(totalCents)}`,
     });
-    totalEl.style.fontSize = '0.875rem';
+    totalEl.style.fontFamily = 'var(--font-headline)';
     totalEl.style.fontWeight = '600';
+    totalEl.style.fontSize = '1rem';
 
-    header.appendChild(title);
-    header.appendChild(totalEl);
-    section.appendChild(header);
-
-    const ledger = el('div', { className: 'ledger-list' });
+    card.appendChild(el('header', { className: 'kpi-head' }, title, totalEl));
 
     if (items.length === 0) {
       const emptyTitle = el('p', {
         textContent: `No personal expenses recorded for ${formatMonthLabel(month)}.`,
       });
       emptyTitle.style.margin = '0 0 6px 0';
-      emptyTitle.style.fontWeight = '500';
+      emptyTitle.style.fontWeight = '600';
 
       const emptySub = el('p', {
         className: 'muted',
         textContent: 'Log a coffee, meal, or textbook to start tracking this month.',
       });
       emptySub.style.margin = '0 0 16px 0';
-      emptySub.style.fontSize = '0.875rem';
 
-      const emptyBtn = el('button', {
-        type: 'button',
-        className: 'btn btn-primary btn-sm',
-        textContent: '+ Add Expense',
-      });
+      const emptyBtn = el(
+        'button',
+        { type: 'button', className: 'btn btn-primary btn-sm' },
+        makeIcon('add'),
+        el('span', { textContent: 'Add Expense' })
+      );
       emptyBtn.addEventListener('click', () => openAddExpenseModal(containerEl, ctx));
 
-      const emptyBox = el('div', { className: 'empty-state' }, emptyTitle, emptySub, emptyBtn);
-      emptyBox.style.padding = '32px 20px';
-      emptyBox.style.textAlign = 'center';
-
-      ledger.appendChild(emptyBox);
-      section.appendChild(ledger);
-      return section;
+      card.appendChild(el('div', { className: 'empty-state' }, emptyTitle, emptySub, emptyBtn));
+      return card;
     }
 
-    items.forEach((expense, idx) => {
+    const list = el('div', { className: 'ledger-divide' });
+    items.forEach((expense) => {
       const hasNote = expense.note && expense.note.trim();
       const primaryText = hasNote ? expense.note.trim() : expense.category;
 
-      const primaryLine = el('div', { textContent: primaryText });
-      primaryLine.style.fontWeight = '500';
-      primaryLine.style.color = 'var(--text-primary, #0F172A)';
+      const iconTile = el(
+        'span',
+        { className: 'icon-tile' },
+        makeIcon(CATEGORY_ICONS[expense.category] || 'receipt_long')
+      );
 
-      const metaText = hasNote
-        ? `${expense.category}, ${formatDateLabel(expense.expense_date)}`
-        : formatDateLabel(expense.expense_date);
-      const metaLine = el('div', { className: 'muted', textContent: metaText });
-      metaLine.style.fontSize = '0.8125rem';
+      const primaryLine = el('p', { textContent: primaryText });
+      primaryLine.style.margin = '0';
+      primaryLine.style.fontWeight = '600';
+      primaryLine.style.fontSize = '0.9375rem';
 
-      const leftCol = el('div', {}, primaryLine, metaLine);
+      const metaLine = el(
+        'div',
+        {},
+        el('span', { className: 'badge badge-neutral', textContent: expense.category }),
+        el('span', {
+          className: 'muted tabular-nums',
+          textContent: formatDateLabel(expense.expense_date),
+          style: 'font-size: 0.75rem;',
+        })
+      );
+      metaLine.style.display = 'flex';
+      metaLine.style.alignItems = 'center';
+      metaLine.style.flexWrap = 'wrap';
+      metaLine.style.gap = '8px';
+      metaLine.style.marginTop = '4px';
+
+      const leftCol = el('div', {}, iconTile, el('div', {}, primaryLine, metaLine));
       leftCol.style.display = 'flex';
-      leftCol.style.flexDirection = 'column';
-      leftCol.style.gap = '2px';
+      leftCol.style.alignItems = 'center';
+      leftCol.style.gap = '12px';
       leftCol.style.minWidth = '0';
 
       const amountEl = el('span', {
         className: 'tabular-nums',
         textContent: formatCents(expense.amount_cents),
       });
+      amountEl.style.fontFamily = 'var(--font-headline)';
       amountEl.style.fontWeight = '600';
-      amountEl.style.fontSize = '0.9375rem';
-      amountEl.style.textAlign = 'right';
+      amountEl.style.fontSize = '1rem';
 
       const deleteBtn = el('button', {
         type: 'button',
-        className: 'btn-quiet',
+        className: 'btn btn-danger-ghost btn-sm',
         textContent: 'Delete',
       });
       deleteBtn.setAttribute(
         'aria-label',
         `Delete ${expense.category} expense of ${formatCents(expense.amount_cents)}`
       );
-      deleteBtn.style.background = 'none';
-      deleteBtn.style.border = 'none';
-      deleteBtn.style.padding = '6px 8px';
-      deleteBtn.style.borderRadius = 'var(--radius-sm, 6px)';
-      deleteBtn.style.font = 'inherit';
-      deleteBtn.style.fontSize = '0.8125rem';
-      deleteBtn.style.fontWeight = '500';
-      deleteBtn.style.color = 'var(--text-muted, #64748B)';
-      deleteBtn.style.cursor = 'pointer';
 
       deleteBtn.addEventListener('click', async () => {
         deleteBtn.disabled = true;
@@ -567,22 +563,19 @@
       rightCol.style.gap = '12px';
       rightCol.style.flexShrink = '0';
 
-      const row = el('div', { className: 'ledger-row' }, leftCol, rightCol);
+      const row = el('div', {}, leftCol, rightCol);
       row.style.display = 'flex';
       row.style.justifyContent = 'space-between';
       row.style.alignItems = 'center';
       row.style.flexWrap = 'wrap';
       row.style.gap = '12px';
-      row.style.padding = '14px 20px';
-      if (idx > 0) {
-        row.style.borderTop = '1px solid #F1F5F9';
-      }
+      row.style.padding = '14px 0';
 
-      ledger.appendChild(row);
+      list.appendChild(row);
     });
 
-    section.appendChild(ledger);
-    return section;
+    card.appendChild(list);
+    return card;
   }
 
   async function render(containerEl, ctx) {
@@ -615,8 +608,7 @@
         className: 'muted',
         textContent: formatMonthLabel(month),
       });
-      subtitle.style.margin = '4px 0 0 0';
-      const titleBlock = el('div', {}, heading, subtitle);
+      subtitle.style.margin = '2px 0 0 0';
 
       const monthInput = el('input', {
         id: 'personal-month-select',
@@ -636,11 +628,12 @@
         render(containerEl, ctx);
       });
 
-      const addBtn = el('button', {
-        type: 'button',
-        className: 'btn btn-primary',
-        textContent: '+ Add Expense',
-      });
+      const addBtn = el(
+        'button',
+        { type: 'button', className: 'btn btn-primary' },
+        makeIcon('add'),
+        el('span', { textContent: 'Add Expense' })
+      );
       addBtn.addEventListener('click', () => openAddExpenseModal(containerEl, ctx));
 
       const controls = el('div', {}, monthInput, addBtn);
@@ -649,13 +642,12 @@
       controls.style.alignItems = 'center';
       controls.style.gap = '10px';
 
-      const topBar = el('div', { className: 'dashboard-header' }, titleBlock, controls);
-      topBar.style.display = 'flex';
-      topBar.style.justifyContent = 'space-between';
-      topBar.style.alignItems = 'center';
-      topBar.style.flexWrap = 'wrap';
-      topBar.style.gap = '14px';
-      topBar.style.marginBottom = '0';
+      const topBar = el(
+        'div',
+        { className: 'dashboard-header' },
+        el('div', {}, heading, subtitle),
+        controls
+      );
 
       const budgetCard = buildBudgetCard(budget, month, containerEl, ctx);
       const expensesSection = buildExpensesSection(

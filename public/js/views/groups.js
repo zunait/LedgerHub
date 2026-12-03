@@ -45,6 +45,14 @@
     return node;
   }
 
+  function makeIcon(name, className = '') {
+    return h('span', {
+      className: `material-symbols-outlined ${className}`.trim(),
+      attrs: { 'aria-hidden': 'true' },
+      text: name,
+    });
+  }
+
   function parseAmountInput(raw, allowZero = false) {
     try {
       const cents = window.LedgerUtils.parseDollarsToCents(String(raw ?? '').trim(), { allowZero });
@@ -80,9 +88,9 @@
   function styleSelectLikeInput(selectEl) {
     Object.assign(selectEl.style, {
       minHeight: '44px',
-      padding: '8px 12px',
-      border: '1px solid var(--border-strong)',
-      borderRadius: 'var(--radius-sm)',
+      padding: '10px 14px',
+      border: '1px solid var(--border-subtle)',
+      borderRadius: 'var(--radius-default)',
       font: 'inherit',
       fontSize: 'max(1rem, 1em)',
       color: 'var(--text-primary)',
@@ -92,10 +100,10 @@
     return selectEl;
   }
 
-  function getBalanceTextColor(cents) {
-    if (cents > 0) return 'var(--positive)';
-    if (cents < 0) return 'var(--negative)';
-    return 'var(--text-muted)';
+  function getBalanceClass(cents) {
+    if (cents > 0) return 'text-positive';
+    if (cents < 0) return 'text-negative';
+    return 'text-muted';
   }
 
   function getExpenseBadgeClass(status) {
@@ -147,7 +155,7 @@
       id: 'new-group-name',
       name: 'name',
       type: 'text',
-      placeholder: 'e.g. Maple St Apartment',
+      placeholder: 'e.g. Apartment 4B',
       attrs: { required: true, maxlength: 80, autocomplete: 'off' },
     });
     const submitBtn = h(
@@ -211,7 +219,7 @@
             display: 'flex',
             justifyContent: 'flex-end',
             gap: '10px',
-            marginTop: '6px',
+            marginTop: '4px',
             flexWrap: 'wrap',
           },
         },
@@ -220,7 +228,8 @@
       )
     );
 
-    window.LedgerUtils.openDialog('Create New Group', form);
+    window.LedgerUtils.openDialog('New Group', form);
+    nameInput.focus();
   }
 
   function openJoinGroupDialog(containerEl, ctx) {
@@ -232,9 +241,13 @@
       id: 'join-group-code',
       name: 'invite_code',
       type: 'text',
-      placeholder: 'e.g. A1B2C3D4',
+      placeholder: 'e.g. UGYZXY0G',
       attrs: { required: true, maxlength: 16, autocomplete: 'off' },
-      style: { textTransform: 'uppercase', letterSpacing: '0.06em' },
+      style: {
+        textTransform: 'uppercase',
+        letterSpacing: '0.06em',
+        fontFamily: 'var(--font-mono)',
+      },
     });
     const submitBtn = h(
       'button',
@@ -300,7 +313,7 @@
             display: 'flex',
             justifyContent: 'flex-end',
             gap: '10px',
-            marginTop: '6px',
+            marginTop: '4px',
             flexWrap: 'wrap',
           },
         },
@@ -309,7 +322,8 @@
       )
     );
 
-    window.LedgerUtils.openDialog('Join Group by Code', form);
+    window.LedgerUtils.openDialog('Join by Code', form);
+    codeInput.focus();
   }
 
   function openSplitExpenseDialog(group, members, containerEl, ctx) {
@@ -323,7 +337,7 @@
       id: 'split-description',
       name: 'description',
       type: 'text',
-      placeholder: 'e.g. Groceries, Utilities, Dinner',
+      placeholder: 'e.g. December Internet Bill',
       attrs: { required: true, maxlength: 120 },
     });
 
@@ -381,10 +395,7 @@
     );
     const segmentedRow = h(
       'div',
-      {
-        className: 'segmented tab-row',
-        style: { marginBottom: '4px' },
-      },
+      { className: 'segmented tab-row' },
       equalBtn,
       customBtn
     );
@@ -393,11 +404,11 @@
       className: 'tabular-nums',
       style: {
         padding: '10px 12px',
-        borderRadius: 'var(--radius-sm)',
+        borderRadius: 'var(--radius-default)',
         backgroundColor: 'var(--bg-muted)',
         color: 'var(--text-secondary)',
         fontSize: '0.875rem',
-        fontWeight: '500',
+        fontWeight: '600',
       },
     });
 
@@ -415,8 +426,8 @@
             display: 'flex',
             alignItems: 'center',
             gap: '10px',
-            padding: '8px 10px',
-            borderRadius: 'var(--radius-sm)',
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-default)',
             border: '1px solid var(--border-subtle)',
             cursor: 'pointer',
             backgroundColor: 'var(--bg-card)',
@@ -449,7 +460,7 @@
       className: 'tabular-nums',
       style: {
         padding: '10px 12px',
-        borderRadius: 'var(--radius-sm)',
+        borderRadius: 'var(--radius-default)',
         fontSize: '0.875rem',
         fontWeight: '600',
       },
@@ -464,10 +475,10 @@
         placeholder: '0.00',
         attrs: { inputmode: 'decimal' },
         style: {
-          minHeight: '42px',
+          minHeight: '40px',
           padding: '8px 10px',
-          border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-default)',
           font: 'inherit',
           width: '120px',
           textAlign: 'right',
@@ -482,7 +493,6 @@
             justifyContent: 'space-between',
             gap: '12px',
             padding: '8px 0',
-            borderBottom: '1px solid var(--border-subtle)',
           },
         },
         h(
@@ -501,7 +511,7 @@
     const customPanel = h(
       'div',
       { className: 'form-stack hidden', style: { gap: '10px' } },
-      h('div', { className: 'form-stack', style: { gap: '4px' } }, ...customRows.map((r) => r.row)),
+      h('div', { className: 'ledger-divide' }, ...customRows.map((r) => r.row)),
       customRemainingBanner
     );
 
@@ -512,7 +522,7 @@
       if (checkedCount === 0) {
         equalPreview.textContent = 'Select at least 1 participant.';
         equalPreview.style.backgroundColor = 'var(--negative-bg)';
-        equalPreview.style.color = 'var(--negative)';
+        equalPreview.style.color = 'var(--on-negative-bg)';
         return;
       }
 
@@ -552,7 +562,7 @@
       if (hasInvalid) {
         customRemainingBanner.textContent = 'Enter valid non-negative dollar amounts for each member.';
         customRemainingBanner.style.backgroundColor = 'var(--negative-bg)';
-        customRemainingBanner.style.color = 'var(--negative)';
+        customRemainingBanner.style.color = 'var(--on-negative-bg)';
         return;
       }
 
@@ -567,15 +577,15 @@
       if (diff === 0) {
         customRemainingBanner.textContent = '$0.00 left to assign';
         customRemainingBanner.style.backgroundColor = 'var(--positive-bg)';
-        customRemainingBanner.style.color = 'var(--positive)';
+        customRemainingBanner.style.color = 'var(--on-positive-bg)';
       } else if (diff > 0) {
         customRemainingBanner.textContent = `${formatCents(diff)} left to assign`;
         customRemainingBanner.style.backgroundColor = 'var(--negative-bg)';
-        customRemainingBanner.style.color = 'var(--negative)';
+        customRemainingBanner.style.color = 'var(--on-negative-bg)';
       } else {
         customRemainingBanner.textContent = `${formatCents(Math.abs(diff))} over total`;
         customRemainingBanner.style.backgroundColor = 'var(--negative-bg)';
-        customRemainingBanner.style.color = 'var(--negative)';
+        customRemainingBanner.style.color = 'var(--on-negative-bg)';
       }
     }
 
@@ -611,7 +621,7 @@
     const submitBtn = h(
       'button',
       { className: 'btn btn-primary', type: 'submit' },
-      'Save Split Expense'
+      'Save Shared Expense'
     );
     const cancelBtn = h(
       'button',
@@ -713,7 +723,7 @@
             } catch (err) {
               setInlineError(errorBox, err.message || 'Could not save shared expense.');
               submitBtn.disabled = false;
-              submitBtn.textContent = 'Save Split Expense';
+              submitBtn.textContent = 'Save Shared Expense';
             }
           },
         },
@@ -768,7 +778,7 @@
             display: 'flex',
             justifyContent: 'flex-end',
             gap: '10px',
-            marginTop: '6px',
+            marginTop: '4px',
             flexWrap: 'wrap',
           },
         },
@@ -778,30 +788,22 @@
     );
 
     window.LedgerUtils.openDialog(`Split Expense — ${group.name}`, form);
+    descInput.focus();
   }
 
   function renderTopBar(groups, selectedGroupId, containerEl, ctx) {
-    let selectorEl;
-    if (groups.length === 0) {
-      selectorEl = null;
-    } else if (groups.length <= 4) {
+    let selectorEl = null;
+    if (groups.length > 0 && groups.length <= 4) {
       selectorEl = h(
         'div',
-        {
-          style: {
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '8px',
-            alignItems: 'center',
-          },
-        },
+        { className: 'pill-row' },
         ...groups.map((g) => {
           const isSelected = g.id === selectedGroupId;
           return h(
             'button',
             {
               type: 'button',
-              className: isSelected ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm',
+              className: isSelected ? 'pill-btn active' : 'pill-btn',
               attrs: { 'aria-pressed': String(isSelected) },
               on: {
                 click: async () => {
@@ -815,14 +817,14 @@
           );
         })
       );
-    } else {
+    } else if (groups.length > 4) {
       const select = styleSelectLikeInput(
         h(
           'select',
           {
             id: 'group-selector-dropdown',
             attrs: { 'aria-label': 'Select group' },
-            style: { minWidth: '220px', maxWidth: '320px' },
+            style: { minWidth: '220px', maxWidth: '320px', minHeight: '38px', padding: '6px 12px' },
             on: {
               change: async (e) => {
                 const nextId = Number(e.target.value);
@@ -840,48 +842,38 @@
       selectorEl = select;
     }
 
-    return h(
+    const leftBlock = h(
       'div',
-      {
-        className: 'dashboard-header',
-        style: {
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: '14px',
-          flexWrap: 'wrap',
-          marginBottom: '20px',
-        },
-      },
+      { style: { display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' } },
+      h('h2', { className: 'page-title', style: { margin: '0' } }, 'Groups'),
+      selectorEl
+    );
+
+    const actions = h(
+      'div',
+      { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
       h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' } },
-        h('h2', { style: { margin: '0' } }, 'Groups'),
-        selectorEl
+        'button',
+        {
+          type: 'button',
+          className: 'btn btn-secondary',
+          on: { click: () => openJoinGroupDialog(containerEl, ctx) },
+        },
+        'Join by Code'
       ),
       h(
-        'div',
-        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-secondary btn-sm',
-            on: { click: () => openJoinGroupDialog(containerEl, ctx) },
-          },
-          'Join by Code'
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-primary btn-sm',
-            on: { click: () => openNewGroupDialog(containerEl, ctx) },
-          },
-          '+ New Group'
-        )
+        'button',
+        {
+          type: 'button',
+          className: 'btn btn-primary',
+          on: { click: () => openNewGroupDialog(containerEl, ctx) },
+        },
+        makeIcon('add'),
+        h('span', {}, 'New Group')
       )
     );
+
+    return h('div', { className: 'dashboard-header' }, leftBlock, actions);
   }
 
   function renderEmptyGroupsState(containerEl, ctx) {
@@ -889,19 +881,13 @@
       'section',
       {
         className: 'card empty-state',
-        style: {
-          textAlign: 'center',
-          padding: '40px 24px',
-          maxWidth: '540px',
-          margin: '16px auto',
-          boxShadow: 'none',
-        },
+        style: { maxWidth: '520px', margin: '12px auto' },
       },
-      h('h3', { style: { marginBottom: '8px' } }, 'No groups yet'),
+      h('h3', { className: 'section-title', style: { marginBottom: '8px' } }, 'No groups yet'),
       h(
         'p',
-        { className: 'muted', style: { marginBottom: '20px' } },
-        'Create a group for roommates or trips, or join with an invite code'
+        { className: 'muted', style: { margin: '0 0 20px 0' } },
+        'Create a group for roommates or trips, or join an existing one with an invite code.'
       ),
       h(
         'div',
@@ -913,7 +899,8 @@
             className: 'btn btn-primary',
             on: { click: () => openNewGroupDialog(containerEl, ctx) },
           },
-          '+ New Group'
+          makeIcon('add'),
+          h('span', {}, 'New Group')
         ),
         h(
           'button',
@@ -928,7 +915,7 @@
     );
   }
 
-  function renderGroupHeaderCard(group, members, balances, ctx) {
+  function renderGroupSummaryCard(group, members, balances, ctx) {
     const { formatSignedCents, announce } = window.LedgerUtils;
     const balanceByUser = new Map((balances || []).map((b) => [b.userId, b.netCents]));
 
@@ -936,13 +923,8 @@
       'button',
       {
         type: 'button',
-        className: 'btn btn-secondary btn-sm tabular-nums',
+        className: 'invite-btn tabular-nums',
         attrs: { 'aria-label': `Copy invite code ${group.invite_code}` },
-        style: {
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-          letterSpacing: '0.03em',
-          fontWeight: '500',
-        },
         on: {
           click: async () => {
             try {
@@ -954,38 +936,29 @@
           },
         },
       },
-      `Invite code: ${group.invite_code}`
+      h('span', {}, `Invite code: ${group.invite_code}`),
+      makeIcon('content_copy')
     );
 
-    const memberItems = members.map((member, index) => {
+    const memberRows = members.map((member) => {
       const net = balanceByUser.get(member.id) ?? 0;
       const isSelf = member.id === ctx?.user?.id;
-      const borderRight = index < members.length - 1 ? '1px solid var(--border-subtle)' : 'none';
       return h(
         'div',
         {
           style: {
-            display: 'inline-flex',
-            alignItems: 'baseline',
-            gap: '6px',
-            paddingRight: index < members.length - 1 ? '14px' : '0',
-            borderRight,
-            fontSize: '0.875rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 0',
           },
         },
-        h(
-          'span',
-          { style: { fontWeight: isSelf ? '600' : '500', color: 'var(--text-primary)' } },
-          isSelf ? `${member.name} (You)` : member.name
-        ),
+        h('span', { style: { fontWeight: isSelf ? '600' : '400' } }, isSelf ? `${member.name} (You)` : member.name),
         h(
           'span',
           {
-            className: 'tabular-nums',
-            style: {
-              fontWeight: '600',
-              color: getBalanceTextColor(net),
-            },
+            className: `tabular-nums ${getBalanceClass(net)}`,
+            style: { fontWeight: '600' },
           },
           formatSignedCents(net)
         )
@@ -993,48 +966,35 @@
     });
 
     return h(
-      'section',
+      'article',
       {
         className: 'card',
-        style: { marginBottom: '20px', boxShadow: 'none' },
+        style: { display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' },
       },
       h(
-        'div',
+        'header',
         {
           style: {
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: '12px',
             flexWrap: 'wrap',
-            marginBottom: '14px',
           },
         },
         h(
           'div',
           {},
-          h('h3', { style: { margin: '0 0 2px 0', fontSize: '1.125rem' } }, group.name),
+          h('h3', { className: 'section-title', text: group.name }),
           h(
-            'span',
-            { className: 'muted', style: { fontSize: '0.875rem' } },
+            'p',
+            { className: 'muted', style: { margin: '2px 0 0 0', fontSize: '0.75rem' } },
             `${members.length} ${members.length === 1 ? 'member' : 'members'}`
           )
         ),
         copyBtn
       ),
-      h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '10px 14px',
-            paddingTop: '12px',
-            borderTop: '1px solid var(--border-subtle)',
-          },
-        },
-        ...memberItems
-      )
+      h('div', { className: 'ledger-divide' }, ...memberRows)
     );
   }
 
@@ -1044,27 +1004,20 @@
     const transfersBody =
       simplifiedTransfers.length === 0
         ? h(
-            'p',
-            {
-              style: {
-                margin: '0',
-                padding: '14px 20px',
-                color: 'var(--positive)',
-                fontWeight: '500',
-                fontSize: '0.9375rem',
-              },
-            },
-            'Everyone is settled up!'
+            'div',
+            { className: 'alert alert-success' },
+            makeIcon('check_circle'),
+            h('span', {}, 'Everyone is settled up!')
           )
         : h(
             'div',
-            {},
-            ...simplifiedTransfers.map((transfer, idx) => {
+            { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+            ...simplifiedTransfers.map((transfer) => {
               const settleBtn = h(
                 'button',
                 {
                   type: 'button',
-                  className: 'btn btn-secondary btn-sm',
+                  className: 'btn btn-soft btn-sm',
                 },
                 'Mark Settled'
               );
@@ -1094,18 +1047,11 @@
               return h(
                 'div',
                 {
-                  className: 'ledger-row',
+                  className: 'sub-tile',
                   style: {
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
+                    padding: '12px 14px',
+                    border: '1px solid var(--border-subtle)',
                     flexWrap: 'wrap',
-                    padding: '12px 20px',
-                    borderBottom:
-                      idx < simplifiedTransfers.length - 1
-                        ? '1px solid var(--border-subtle)'
-                        : 'none',
                   },
                 },
                 h(
@@ -1117,20 +1063,25 @@
                       gap: '8px',
                       flexWrap: 'wrap',
                       minWidth: '0',
+                      fontWeight: '600',
                     },
                   },
-                  h('span', { style: { fontWeight: '600' } }, transfer.fromName),
-                  h('span', { className: 'muted', attrs: { 'aria-hidden': 'true' } }, '→'),
+                  h('span', {}, transfer.fromName),
+                  makeIcon('arrow_forward'),
                   h(
                     'span',
                     {
                       className: 'tabular-nums',
-                      style: { fontWeight: '700', color: 'var(--text-primary)' },
+                      style: {
+                        fontFamily: 'var(--font-headline)',
+                        color: 'var(--accent-primary)',
+                        fontWeight: '700',
+                      },
                     },
                     formatCents(transfer.amountCents)
                   ),
-                  h('span', { className: 'muted', attrs: { 'aria-hidden': 'true' } }, '→'),
-                  h('span', { style: { fontWeight: '600' } }, transfer.toName)
+                  makeIcon('arrow_forward'),
+                  h('span', {}, transfer.toName)
                 ),
                 settleBtn
               );
@@ -1141,46 +1092,30 @@
       history.length === 0
         ? h(
             'p',
-            { className: 'muted', style: { margin: '10px 0 0 0', fontSize: '0.875rem' } },
+            { className: 'muted', style: { margin: '10px 0 0 0', fontSize: '0.8125rem' } },
             'No settlements recorded yet.'
           )
         : h(
             'div',
-            { style: { marginTop: '10px' } },
-            ...history.map((item, idx) =>
+            { style: { marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+            ...history.map((item) =>
               h(
                 'div',
-                {
-                  style: {
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    flexWrap: 'wrap',
-                    padding: '8px 0',
-                    borderBottom:
-                      idx < history.length - 1 ? '1px solid var(--border-subtle)' : 'none',
-                    fontSize: '0.875rem',
-                  },
-                },
-                h(
-                  'span',
-                  { style: { color: 'var(--text-secondary)' } },
-                  `${item.payer_name} paid ${item.receiver_name}`
-                ),
+                { className: 'sub-tile' },
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+                  {},
+                  h('p', { style: { margin: '0', fontWeight: '500' } }, `${item.payer_name} paid ${item.receiver_name}`),
                   h(
-                    'span',
-                    { className: 'tabular-nums', style: { fontWeight: '600' } },
-                    formatCents(item.amount_cents)
-                  ),
-                  h(
-                    'span',
-                    { className: 'muted tabular-nums', style: { fontSize: '0.8125rem' } },
-                    formatShortDate(item.settled_at, true)
+                    'p',
+                    { className: 'muted tabular-nums', style: { margin: '2px 0 0 0', fontSize: '0.75rem' } },
+                    item.note ? `${item.note} · ${formatShortDate(item.settled_at, true)}` : formatShortDate(item.settled_at, true)
                   )
+                ),
+                h(
+                  'span',
+                  { className: 'tabular-nums', style: { fontWeight: '600' } },
+                  formatCents(item.amount_cents)
                 )
               )
             )
@@ -1190,8 +1125,8 @@
       'details',
       {
         style: {
-          borderTop: '1px solid var(--border-subtle)',
-          padding: '12px 20px',
+          borderTop: '1px solid var(--border-hairline)',
+          paddingTop: '12px',
         },
       },
       h(
@@ -1199,8 +1134,8 @@
         {
           style: {
             cursor: 'pointer',
-            fontWeight: '500',
-            fontSize: '0.875rem',
+            fontWeight: '600',
+            fontSize: '0.75rem',
             color: 'var(--text-secondary)',
           },
         },
@@ -1210,73 +1145,62 @@
     );
 
     return h(
-      'section',
+      'article',
       {
-        className: 'card ledger-list',
-        style: { marginBottom: '20px', padding: '0', boxShadow: 'none' },
+        className: 'card',
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: '16px',
+          height: '100%',
+        },
       },
       h(
         'div',
-        {
-          style: {
-            padding: '16px 20px 12px 20px',
-            borderBottom: '1px solid var(--border-subtle)',
-          },
-        },
-        h('h3', { style: { margin: '0 0 2px 0' } }, 'Who Pays Whom'),
+        { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
         h(
-          'p',
-          { className: 'muted', style: { margin: '0', fontSize: '0.875rem' } },
-          'Minimum payments across confirmed expenses'
-        )
+          'header',
+          {},
+          h('h3', { className: 'section-title' }, 'Who Pays Whom'),
+          h(
+            'p',
+            { className: 'muted', style: { margin: '2px 0 0 0', fontSize: '0.75rem' } },
+            'Simplified minimum transfers across confirmed expenses'
+          )
+        ),
+        transfersBody
       ),
-      transfersBody,
       historyDetails
     );
   }
 
-  function renderExpenseRow(groupId, expense, isLast, containerEl, ctx) {
+  function renderExpenseRow(groupId, expense, containerEl, ctx) {
     const { formatCents, announce } = window.LedgerUtils;
     const mySplit = (expense.splits || []).find((s) => s.user_id === ctx?.user?.id);
     const payerLabel = expense.paid_by === ctx?.user?.id ? 'You' : expense.paid_by_name;
-    const dateLabel = formatShortDate(expense.expense_date, false);
+    const dateLabel = formatShortDate(expense.expense_date, true);
     const splitKind = expense.split_type === 'custom' ? 'Custom split' : 'Equal split';
 
-    const inlineShares = (expense.splits || []).map((split, idx) => {
+    const shareChips = (expense.splits || []).map((split) => {
       const isSelf = split.user_id === ctx?.user?.id;
-      const nameLabel = isSelf ? 'You' : split.name;
-      const statusDotColor =
+      const nameLabel = isSelf ? `${split.name} (You)` : split.name;
+      const statusClass =
         split.confirm_status === 'confirmed'
-          ? 'var(--positive)'
+          ? 'text-positive'
           : split.confirm_status === 'rejected'
-            ? 'var(--negative)'
-            : 'var(--warning)';
+            ? 'text-negative'
+            : 'text-warning';
 
       return h(
         'span',
-        {
-          style: {
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            fontSize: '0.8125rem',
-            color: 'var(--text-secondary)',
-            paddingRight: idx < expense.splits.length - 1 ? '10px' : '0',
-          },
-        },
-        h('span', {
-          attrs: { 'aria-hidden': 'true' },
-          style: {
-            width: '6px',
-            height: '6px',
-            borderRadius: '999px',
-            backgroundColor: statusDotColor,
-            display: 'inline-block',
-          },
-        }),
-        `${nameLabel} `,
-        h('span', { className: 'tabular-nums', style: { fontWeight: '500', color: 'var(--text-primary)' } }, formatCents(split.share_cents)),
-        h('span', { className: 'muted' }, `(${formatStatusLabel(split.confirm_status).toLowerCase()})`)
+        { className: 'share-chip tabular-nums' },
+        `${nameLabel}: ${formatCents(split.share_cents)} · `,
+        h(
+          'span',
+          { className: statusClass, style: { fontWeight: '600' } },
+          formatStatusLabel(split.confirm_status)
+        )
       );
     });
 
@@ -1330,41 +1254,15 @@
 
       actionRow = h(
         'div',
-        {
-          style: {
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            flexWrap: 'wrap',
-            marginTop: '10px',
-          },
-        },
-        h(
-          'span',
-          { className: 'muted', style: { fontSize: '0.8125rem' } },
-          mySplit.confirm_status === 'pending'
-            ? 'Awaiting your confirmation'
-            : `Your share is ${mySplit.confirm_status}`
-        ),
-        h(
-          'div',
-          { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-          confirmBtn,
-          rejectBtn
-        )
+        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        confirmBtn,
+        rejectBtn
       );
     }
 
     return h(
       'article',
-      {
-        className: 'ledger-row',
-        style: {
-          padding: '16px 20px',
-          borderBottom: isLast ? 'none' : '1px solid var(--border-subtle)',
-        },
-      },
+      { style: { padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' } },
       h(
         'div',
         {
@@ -1381,21 +1279,21 @@
           { style: { minWidth: '0', flex: '1 1 220px' } },
           h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+            { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
             h('h4', { style: { margin: '0', fontSize: '1rem', fontWeight: '600' } }, expense.description),
             makeStatusTag(expense.status)
           ),
           h(
             'p',
-            { className: 'muted', style: { margin: '4px 0 0 0', fontSize: '0.875rem' } },
-            `Paid by ${payerLabel} on ${dateLabel}, ${splitKind}`
+            { className: 'muted', style: { margin: '4px 0 0 0', fontSize: '0.75rem' } },
+            `Paid by ${payerLabel} on ${dateLabel} · ${splitKind}`
           )
         ),
         h(
-          'div',
+          'span',
           {
             className: 'tabular-nums',
-            style: { fontSize: '1.125rem', fontWeight: '700', color: 'var(--text-primary)' },
+            style: { fontFamily: 'var(--font-headline)', fontSize: '1.125rem', fontWeight: '600' },
           },
           formatCents(expense.total_cents)
         )
@@ -1405,37 +1303,33 @@
         {
           style: {
             display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
             flexWrap: 'wrap',
-            gap: '4px 10px',
-            marginTop: '10px',
           },
         },
-        ...inlineShares
-      ),
-      actionRow
+        h(
+          'div',
+          { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+          ...shareChips
+        ),
+        actionRow
+      )
     );
   }
 
   function renderSharedExpensesSection(group, members, expenses, containerEl, ctx) {
     const header = h(
-      'div',
-      {
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          flexWrap: 'wrap',
-          marginBottom: '12px',
-        },
-      },
+      'header',
+      { className: 'kpi-head', style: { flexWrap: 'wrap' } },
       h(
         'div',
         {},
-        h('h3', { style: { margin: '0 0 2px 0' } }, 'Shared Expenses'),
+        h('h3', { className: 'section-title' }, 'Shared Expenses'),
         h(
-          'span',
-          { className: 'muted', style: { fontSize: '0.875rem' } },
+          'p',
+          { className: 'muted', style: { margin: '2px 0 0 0', fontSize: '0.75rem' } },
           'Members confirm expenses before they enter group balances.'
         )
       ),
@@ -1446,18 +1340,16 @@
           className: 'btn btn-primary',
           on: { click: () => openSplitExpenseDialog(group, members, containerEl, ctx) },
         },
-        '+ Split Expense'
+        makeIcon('add'),
+        h('span', {}, 'Split Expense')
       )
     );
 
-    const listBody =
+    const body =
       expenses.length === 0
         ? h(
             'div',
-            {
-              className: 'card empty-state',
-              style: { textAlign: 'center', padding: '28px 20px', boxShadow: 'none' },
-            },
+            { className: 'empty-state' },
             h(
               'p',
               { className: 'muted', style: { margin: '0 0 14px 0' } },
@@ -1470,30 +1362,33 @@
                 className: 'btn btn-primary btn-sm',
                 on: { click: () => openSplitExpenseDialog(group, members, containerEl, ctx) },
               },
-              '+ Split Expense'
+              makeIcon('add'),
+              h('span', {}, 'Split Expense')
             )
           )
         : h(
             'div',
-            { className: 'card ledger-list', style: { padding: '0', boxShadow: 'none' } },
-            ...expenses.map((expense, idx) =>
-              renderExpenseRow(
-                group.id,
-                expense,
-                idx === expenses.length - 1,
-                containerEl,
-                ctx
-              )
+            { className: 'ledger-divide' },
+            ...expenses.map((expense) =>
+              renderExpenseRow(group.id, expense, containerEl, ctx)
             )
           );
 
-    return h('section', {}, header, listBody);
+    return h(
+      'section',
+      {
+        className: 'card',
+        style: { display: 'flex', flexDirection: 'column', gap: '12px' },
+      },
+      header,
+      body
+    );
   }
 
   async function render(containerEl, ctx) {
     if (!containerEl) return;
     containerEl.replaceChildren(
-      h('div', { className: 'card muted', style: { boxShadow: 'none' } }, 'Loading groups...')
+      h('div', { className: 'card muted' }, 'Loading groups...')
     );
 
     try {
@@ -1501,10 +1396,13 @@
 
       if (groups.length === 0) {
         if (ctx && ctx.state) ctx.state.selectedGroupId = null;
-        containerEl.replaceChildren(
+        const stack = h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: '24px' } },
           renderTopBar(groups, null, containerEl, ctx),
           renderEmptyGroupsState(containerEl, ctx)
         );
+        containerEl.replaceChildren(stack);
         return;
       }
 
@@ -1519,9 +1417,10 @@
         window.LedgerApi.getGroupSettlements(selectedGroupId),
       ]);
 
-      containerEl.replaceChildren(
-        renderTopBar(groups, selectedGroupId, containerEl, ctx),
-        renderGroupHeaderCard(
+      const topRow = h(
+        'div',
+        { className: 'grid-2' },
+        renderGroupSummaryCard(
           detail.group,
           detail.members || [],
           settlements.balances || [],
@@ -1533,7 +1432,14 @@
           settlements.history || [],
           containerEl,
           ctx
-        ),
+        )
+      );
+
+      const stack = h(
+        'div',
+        { style: { display: 'flex', flexDirection: 'column', gap: '24px' } },
+        renderTopBar(groups, selectedGroupId, containerEl, ctx),
+        topRow,
         renderSharedExpensesSection(
           detail.group,
           detail.members || [],
@@ -1542,11 +1448,13 @@
           ctx
         )
       );
+
+      containerEl.replaceChildren(stack);
     } catch (err) {
       containerEl.replaceChildren(
         h(
           'div',
-          { className: 'card', style: { boxShadow: 'none' } },
+          { className: 'card' },
           h(
             'div',
             { className: 'alert alert-error', attrs: { role: 'alert' } },
@@ -1557,6 +1465,7 @@
             {
               type: 'button',
               className: 'btn btn-secondary btn-sm',
+              style: { marginTop: '12px' },
               on: { click: () => render(containerEl, ctx) },
             },
             'Retry'
