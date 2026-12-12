@@ -527,47 +527,68 @@
       {
         className: `toast toast-${safeKind}`,
         role: 'status',
-        title: 'Tap or swipe up to dismiss',
+        title: 'Tap or swipe to dismiss',
       },
       makeToastIcon(safeKind),
       el('span', { className: 'toast-message' }, String(message))
     );
 
     let closed = false;
+    let startX = 0;
     let startY = 0;
+    let deltaX = 0;
     let deltaY = 0;
     let timerId = 0;
 
-    function dismissToast() {
+    function dismissToast(dir = 'up') {
       if (closed) return;
       closed = true;
       window.clearTimeout(timerId);
-      toast.classList.add('toast-leaving');
+      toast.classList.remove('toast-dragging');
+      toast.style.transform = '';
+      toast.style.opacity = '';
+      const cls = dir === 'left' ? 'toast-leaving-left' : dir === 'right' ? 'toast-leaving-right' : 'toast-leaving';
+      toast.classList.add(cls);
       window.setTimeout(() => {
         if (toast.parentNode) toast.remove();
-      }, 220);
+      }, 240);
     }
 
-    toast.addEventListener('click', dismissToast);
+    toast.addEventListener('click', () => {
+      if (Math.abs(deltaX) < 6 && Math.abs(deltaY) < 6) dismissToast('up');
+    });
     toast.addEventListener('touchstart', (e) => {
       e.stopPropagation();
       if (e.touches && e.touches.length === 1) {
+        startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
+        deltaX = 0;
         deltaY = 0;
+        toast.classList.add('toast-dragging');
       }
     }, { passive: true });
     toast.addEventListener('touchmove', (e) => {
+      e.stopPropagation();
       if (!e.touches || e.touches.length !== 1) return;
+      deltaX = e.touches[0].clientX - startX;
       deltaY = e.touches[0].clientY - startY;
-      if (deltaY < 0) {
-        toast.style.transform = `translateY(${Math.max(-36, deltaY)}px)`;
+      if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+        toast.style.transform = `translateX(${deltaX}px) rotate(${(deltaX * 0.025).toFixed(2)}deg)`;
+        toast.style.opacity = String(Math.max(0.25, 1 - Math.abs(deltaX) / 140));
+      } else if (deltaY < 0) {
+        toast.style.transform = `translateY(${Math.max(-40, deltaY)}px)`;
         toast.style.opacity = String(Math.max(0.35, 1 + deltaY / 50));
       }
     }, { passive: true });
     toast.addEventListener('touchend', (e) => {
       e.stopPropagation();
-      if (deltaY <= -16) {
-        dismissToast();
+      toast.classList.remove('toast-dragging');
+      if (deltaX <= -45) {
+        dismissToast('left');
+      } else if (deltaX >= 45) {
+        dismissToast('right');
+      } else if (deltaY <= -16) {
+        dismissToast('up');
       } else {
         toast.style.transform = '';
         toast.style.opacity = '';
@@ -575,7 +596,7 @@
     }, { passive: true });
 
     region.appendChild(toast);
-    timerId = window.setTimeout(dismissToast, safeKind === 'error' ? 3200 : 2400);
+    timerId = window.setTimeout(() => dismissToast('up'), safeKind === 'error' ? 3200 : 2400);
   }
 
   function ensureDialogWired() {

@@ -317,15 +317,24 @@
     });
 
     if (upcomingNodes.length === 0) {
-      const card = cloneTemplate('item-card-tpl');
-      card.classList.add('clickable-card');
-      card.addEventListener('click', () => window.LedgerQuickAdd?.open('goal', ctx));
-      card.prepend(waveOverlay('rgba(11, 79, 70, 0.05)'));
-      card.querySelector('.squircle').appendChild(window.LedgerUtils.makeIcon('savings'));
-      card.querySelector('.item-title').textContent = 'Create a Savings Goal';
-      card.querySelector('.item-sub').textContent = 'Set aside funds from your monthly budget without counting as spending.';
-      card.querySelector('.item-tags').replaceChildren(el('span', { className: 'tag t-mint', textContent: '+ Add Goal' }));
-      upcomingNodes.push(card);
+      const ctaCard = el(
+        'button',
+        {
+          type: 'button',
+          className: 'goal-cta-card clickable-card',
+          onClick: () => window.LedgerQuickAdd?.open('goal', ctx),
+        },
+        waveOverlay('rgba(255, 255, 255, 0.14)'),
+        el('span', { className: 'frosted-badge' }, window.LedgerUtils.makeIcon('savings')),
+        el(
+          'div',
+          { className: 'item-body' },
+          el('div', { className: 'goal-cta-title', textContent: 'Start a Savings Goal' }),
+          el('div', { className: 'goal-cta-sub', textContent: 'Set a target & save monthly' })
+        ),
+        el('span', { className: 'goal-cta-pill', textContent: '+ Set Goal' })
+      );
+      upcomingNodes.push(ctaCard);
     }
     document.getElementById('upcoming-list').replaceChildren(...upcomingNodes);
 

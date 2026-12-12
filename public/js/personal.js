@@ -12,6 +12,7 @@
     populateMonthSelect,
     getCategoryMeta,
     makeCategoryIcon,
+    waveOverlay,
     openDialog,
     closeDialog,
     confirmDialog,
@@ -384,6 +385,10 @@
   }
 
   function mount(panel, ctx) {
+    const budgetCard = panel.querySelector('#budget-card');
+    if (budgetCard && !budgetCard.querySelector('.tile-wave')) {
+      budgetCard.prepend(waveOverlay('rgba(255, 255, 255, 0.12)'));
+    }
     const catFilterEl = getCatFilterEl();
     if (catFilterEl.options.length <= 1) {
       EXPENSE_CATEGORIES.forEach((cat) => catFilterEl.appendChild(el('option', { value: cat, textContent: cat })));

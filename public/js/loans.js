@@ -10,6 +10,7 @@
     parseDollarsToCents,
     getCurrencySymbol,
     getTodayDate,
+    waveOverlay,
     openDialog,
     closeDialog,
     confirmDialog,
@@ -276,6 +277,9 @@
   }
 
   function mount(panel, ctx) {
+    panel.querySelectorAll('.bento-kpi').forEach((card) => {
+      if (!card.querySelector('.tile-wave')) card.prepend(waveOverlay('rgba(255, 255, 255, 0.14)'));
+    });
     panel.querySelector('#log-loan-btn').addEventListener('click', () => openLoanModal(ctx));
     panel.querySelector('#empty-log-loan-btn').addEventListener('click', () => openLoanModal(ctx));
     panel.querySelector('#loans-search-input').addEventListener('input', () => renderLoanRows(ctx));

@@ -76,7 +76,7 @@ body.require-auth:not(.is-authenticated) .app-shell-wrap {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 800;
-  color: #071A17;
+  color: var(--ink);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -86,7 +86,7 @@ body.require-auth:not(.is-authenticated) .app-shell-wrap {
 .user-sub {
   font-size: 12px;
   font-weight: 600;
-  color: #203A35;
+  color: var(--ink-sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,9 +105,11 @@ body.require-auth:not(.is-authenticated) .app-shell-wrap {
   block-size: 38px;
   border-radius: 999px;
   border: 1px solid var(--card-border);
-  background: var(--surface);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: var(--ink);
-  box-shadow: 0 4px 12px rgba(10, 40, 35, 0.08);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -145,8 +147,10 @@ body.require-auth:not(.is-authenticated) .app-shell-wrap {
   gap: 4px;
   padding: 5px;
   border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow: var(--shadow-dock);
 }
 
@@ -313,8 +317,10 @@ body:not(.is-authenticated) .main-content {
   margin: 0 auto;
   padding: 6px 8px;
   border-radius: 999px;
-  border: 1px solid var(--card-border);
-  background: var(--surface);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   box-shadow: var(--shadow-dock);
   display: grid;
   grid-template-columns: repeat(5, 1fr);

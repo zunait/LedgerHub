@@ -3,26 +3,26 @@
    ========================================================= */
 
 :root {
-  --ink: #0D201D;
-  --ink-sub: #3A504C;
-  --ink-muted: #546B67;
+  --ink: #0F172A;
+  --ink-sub: #475569;
+  --ink-muted: #64748B;
 
-  --text-primary: #0D201D;
-  --text-secondary: #3A504C;
-  --text-muted: #546B67;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
 
-  --bg-top: #D9E5E1;
-  --bg-mid: #E3ECE9;
-  --bg-bot: #D4E1DD;
-  --bg-page: #D9E5E1;
+  --bg-top: #F2F5FA;
+  --bg-mid: #F6F8FC;
+  --bg-bot: #ECF1F7;
+  --bg-page: #F4F7FB;
 
   --surface: #FFFFFF;
   --bg-card: #FFFFFF;
-  --bg-muted: #EEF4F2;
-  --surface-container: #E5EFEA;
-  --card-border: #C2D0CC;
-  --border-subtle: #C2D0CC;
-  --border-hairline: #E6EFEC;
+  --bg-muted: #F1F5F9;
+  --surface-container: #E2E8F0;
+  --card-border: rgba(15, 23, 42, 0.09);
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --border-hairline: rgba(15, 23, 42, 0.06);
 
   --pine: #0B4F46;
   --accent-primary: #0B4F46;
@@ -43,8 +43,8 @@
   --warning-bg: #FEF3C7;
   --on-warning-bg: #92400E;
 
-  --shadow-card: 0 8px 24px rgba(10, 40, 35, 0.08);
-  --shadow-dock: 0 10px 30px rgba(10, 40, 35, 0.16);
+  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.055), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-dock: 0 14px 36px rgba(15, 23, 42, 0.14);
   --radius-sm: 8px;
   --radius-default: 12px;
   --radius-md: 20px;
@@ -81,11 +81,10 @@ body {
   inset: 0;
   z-index: -1;
   background-image:
-    radial-gradient(rgba(11, 79, 70, 0.07) 1px, transparent 1px),
-    radial-gradient(circle at 12% 14%, rgba(13, 148, 136, 0.14) 0%, transparent 42%),
-    radial-gradient(circle at 88% 24%, rgba(49, 46, 129, 0.09) 0%, transparent 42%),
-    linear-gradient(160deg, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
-  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%;
+    radial-gradient(circle at 12% 10%, rgba(13, 148, 136, 0.11) 0%, transparent 44%),
+    radial-gradient(circle at 88% 14%, rgba(67, 56, 202, 0.08) 0%, transparent 44%),
+    radial-gradient(circle at 75% 88%, rgba(225, 29, 72, 0.045) 0%, transparent 46%),
+    linear-gradient(165deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
   pointer-events: none;
 }
 
