@@ -1,931 +1,932 @@
 (function () {
   window.LedgerViews = window.LedgerViews || {};
 
-  const EXPENSE_CATEGORIES = [
-    'Food & Dining',
-    'Coffee & Snacks',
-    'Groceries',
-    'Transport',
-    'Textbooks & Study',
-    'Rent & Utilities',
-    'Entertainment',
-    'Health',
-    'Other',
-  ];
-
-  const CATEGORY_ICONS = {
-    'Food & Dining': 'restaurant',
-    'Coffee & Snacks': 'local_cafe',
-    Groceries: 'shopping_bag',
-    Transport: 'directions_bus',
-    'Textbooks & Study': 'menu_book',
-    'Rent & Utilities': 'home',
-    Entertainment: 'movie',
-    Health: 'favorite',
-    Other: 'receipt_long',
-  };
-
-  const CHART_PALETTE = [
-    '#0F766E',
-    '#D97706',
-    '#0284C7',
-    '#466460',
-    '#7E22CE',
-    '#27847C',
-  ];
-
-  let categoryChart = null;
-  let dailyChart = null;
   let activeRenderToken = 0;
 
-  function destroyCharts() {
-    if (categoryChart) {
-      categoryChart.destroy();
-      categoryChart = null;
-    }
-    if (dailyChart) {
-      dailyChart.destroy();
-      dailyChart = null;
-    }
+  function svgPath(d, size = 19) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+    return svg;
   }
 
-  function makeIcon(name, className = '') {
-    const { el } = window.LedgerUtils;
-    const span = el('span', {
-      className: `material-symbols-outlined ${className}`.trim(),
-      textContent: name,
-    });
-    span.setAttribute('aria-hidden', 'true');
-    return span;
+  function allowanceLineArt() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 200 200');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('allowance-art');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.4');
+    for (const d of [
+      'M20 145 L62 110 L98 128 L145 70 L185 45',
+      'M20 170 H185 M20 130 H185 M20 90 H185 M60 30 V180 M110 30 V180 M160 30 V180',
+    ]) {
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', d);
+      svg.appendChild(p);
+    }
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', '145');
+    c.setAttribute('cy', '70');
+    c.setAttribute('r', '26');
+    svg.appendChild(c);
+    return svg;
   }
 
   function formatMonthLabel(monthStr) {
-    if (typeof monthStr !== 'string' || !/^\d{4}-\d{2}$/.test(monthStr)) {
-      return monthStr || '';
-    }
+    if (!/^\d{4}-\d{2}$/.test(monthStr || '')) return monthStr || '';
     const [year, month] = monthStr.split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, 1));
     return new Intl.DateTimeFormat('en-US', {
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC',
-    }).format(date);
+    }).format(new Date(Date.UTC(year, month - 1, 1)));
+  }
+
+  function formatShortMonth(monthStr) {
+    if (!/^\d{4}-\d{2}$/.test(monthStr || '')) return '';
+    const [year, month] = monthStr.split('-').map(Number);
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year, month - 1, 1)));
   }
 
   function formatDateLabel(dateStr) {
-    if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      return dateStr || '';
-    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return dateStr || '';
     const [year, month, day] = dateStr.split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(date);
-  }
-
-  function formatShortDay(dateStr) {
-    if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      return dateStr || '';
-    }
-    const [year, month, day] = dateStr.split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
       timeZone: 'UTC',
-    }).format(date);
+    }).format(new Date(Date.UTC(year, month - 1, day)));
   }
 
-  function parseAmountCents(rawValue, options = {}) {
-    try {
-      const cents = window.LedgerUtils.parseDollarsToCents(rawValue, options);
-      if (!Number.isInteger(cents)) {
-        return { cents: null, error: 'Please enter a valid dollar amount (e.g. 12.50).' };
-      }
-      if (!options.allowZero && cents <= 0) {
-        return { cents: null, error: 'Amount must be greater than $0.00.' };
-      }
-      if (options.allowZero && cents < 0) {
-        return { cents: null, error: 'Amount cannot be negative.' };
-      }
-      return { cents, error: null };
-    } catch (err) {
-      return { cents: null, error: err.message || 'Please enter a valid dollar amount.' };
+  function getRemainingDaysInMonth(monthStr) {
+    if (!/^\d{4}-\d{2}$/.test(monthStr || '')) return 30;
+    const [year, month] = monthStr.split('-').map(Number);
+    const now = new Date();
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const curMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (monthStr === curMonth) {
+      return Math.max(1, daysInMonth - now.getUTCDate() + 1);
     }
+    return daysInMonth;
   }
 
-  function isAuthError(err) {
-    if (!err) return false;
-    if (err.status === 401) return true;
-    return /authentication required|unauthorized|session expired|not authenticated/i.test(
-      err.message || ''
-    );
-  }
+  function openBudgetModal(budget, month, ctx) {
+    const { el, getCurrencySymbol, parseDollarsToCents, openDialog, closeDialog, announce } =
+      window.LedgerUtils;
+    const hasLimit = budget.limit_cents !== null && budget.limit_cents !== undefined;
 
-  function createHeaderLink(label, onClick) {
-    const { el } = window.LedgerUtils;
-    const btn = el('button', {
-      type: 'button',
-      className: 'link-action',
-      textContent: label,
-    });
-    btn.addEventListener('click', onClick);
-    return btn;
-  }
-
-  function openQuickAddExpenseDialog(ctx) {
-    const { el, getTodayDate, announce, openDialog, closeDialog } = window.LedgerUtils;
-    const api = window.LedgerApi;
-
-    const errorBox = el('div', { className: 'alert alert-error hidden' });
-    errorBox.setAttribute('role', 'alert');
-
-    const amountInput = el('input', {
-      id: 'overview-expense-amount',
-      name: 'amount',
+    const errorBox = el('div', { className: 'alert alert-error hidden', role: 'alert' });
+    const limitInput = el('input', {
+      id: 'home-budget-limit',
       type: 'text',
-      placeholder: '12.50',
+      inputmode: 'decimal',
       className: 'tabular-nums',
+      value: hasLimit ? (Number(budget.limit_cents) / 100).toFixed(2) : '',
+      placeholder: '12000.00',
       required: true,
     });
-    amountInput.setAttribute('inputmode', 'decimal');
-    const amountLabel = el('label', { textContent: 'Amount ($)' });
-    amountLabel.htmlFor = 'overview-expense-amount';
-    const amountField = el('div', { className: 'field' }, amountLabel, amountInput);
 
-    const categorySelect = el('select', {
-      id: 'overview-expense-category',
-      name: 'category',
-      required: true,
-    });
-    for (const cat of EXPENSE_CATEGORIES) {
-      categorySelect.appendChild(el('option', { value: cat, textContent: cat }));
-    }
-    const categoryLabel = el('label', { textContent: 'Category' });
-    categoryLabel.htmlFor = 'overview-expense-category';
-    const categoryField = el('div', { className: 'field' }, categoryLabel, categorySelect);
-
-    const dateInput = el('input', {
-      id: 'overview-expense-date',
-      name: 'expense_date',
-      type: 'date',
-      value: getTodayDate(),
-      required: true,
-    });
-    const dateLabel = el('label', { textContent: 'Date' });
-    dateLabel.htmlFor = 'overview-expense-date';
-    const dateField = el('div', { className: 'field' }, dateLabel, dateInput);
-
-    const noteInput = el('input', {
-      id: 'overview-expense-note',
-      name: 'note',
-      type: 'text',
-      placeholder: 'e.g. Campus cafe lunch',
-    });
-    const noteLabel = el('label', { textContent: 'Note (Optional)' });
-    noteLabel.htmlFor = 'overview-expense-note';
-    const noteField = el('div', { className: 'field' }, noteLabel, noteInput);
-
-    const cancelBtn = el('button', {
-      type: 'button',
-      className: 'btn btn-secondary',
-      textContent: 'Cancel',
-    });
-    cancelBtn.addEventListener('click', () => closeDialog());
-
-    const submitBtn = el('button', {
+    const saveBtn = el('button', {
       type: 'submit',
-      className: 'btn btn-primary',
-      textContent: 'Save Expense',
+      className: 'btn btn-primary btn-block',
+      textContent: 'Save Monthly Budget',
     });
-
-    const actions = el('div', {}, cancelBtn, submitBtn);
-    actions.style.display = 'flex';
-    actions.style.justifyContent = 'flex-end';
-    actions.style.gap = '10px';
-    actions.style.marginTop = '4px';
 
     const form = el(
       'form',
-      { className: 'form-stack' },
+      { className: 'form-stack', novalidate: true },
       errorBox,
-      amountField,
-      categoryField,
-      dateField,
-      noteField,
-      actions
+      el(
+        'div',
+        { className: 'field' },
+        el('label', {
+          htmlFor: 'home-budget-limit',
+          textContent: `${formatMonthLabel(month)} Limit (${getCurrencySymbol()})`,
+        }),
+        limitInput,
+        el('span', { className: 'field-hint', textContent: 'Includes 80% warning and 100% over-limit alerts.' })
+      ),
+      saveBtn
     );
-    form.setAttribute('novalidate', 'true');
 
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
       errorBox.classList.add('hidden');
-      errorBox.textContent = '';
-
-      const { cents, error } = parseAmountCents(amountInput.value, { allowZero: false });
-      if (error) {
-        errorBox.textContent = error;
+      const cents = parseDollarsToCents(limitInput.value, { allowZero: true });
+      if (!Number.isInteger(cents) || cents < 0) {
+        errorBox.textContent = 'Enter a valid non-negative budget amount.';
         errorBox.classList.remove('hidden');
-        amountInput.focus();
+        limitInput.focus();
         return;
       }
 
-      const category = categorySelect.value.trim();
-      const expenseDate = dateInput.value.trim();
-      if (!category) {
-        errorBox.textContent = 'Please select a category.';
-        errorBox.classList.remove('hidden');
-        return;
-      }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
-        errorBox.textContent = 'Please select a valid date.';
-        errorBox.classList.remove('hidden');
-        dateInput.focus();
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Saving...';
-
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
       try {
-        await api.createExpense({
-          amount_cents: cents,
-          category,
-          expense_date: expenseDate,
-          note: noteInput.value.trim(),
-        });
+        await window.LedgerApi.setBudget({ month, limit_cents: cents });
         closeDialog();
-        announce('Personal expense added.', 'success');
+        announce('Monthly budget updated.', 'success');
         if (ctx && typeof ctx.refreshAll === 'function') {
           await ctx.refreshAll();
         }
       } catch (err) {
-        if (isAuthError(err)) {
-          closeDialog();
-          if (ctx && typeof ctx.refreshAll === 'function') {
-            await ctx.refreshAll();
-          }
-          return;
-        }
-        errorBox.textContent = err.message || 'Could not save expense.';
+        errorBox.textContent = err.message || 'Could not update budget.';
         errorBox.classList.remove('hidden');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Save Expense';
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Monthly Budget';
       }
     });
 
-    openDialog('Add Expense', form);
-    amountInput.focus();
-  }
-
-  function buildBudgetCard(budget, ctx) {
-    const { el, formatCents } = window.LedgerUtils;
-    const hasLimit = budget.limit_cents !== null && budget.limit_cents !== undefined;
-    const spentCents = Number(budget.spent_cents || 0);
-    const limitCents = hasLimit ? Number(budget.limit_cents) : null;
-    const percentUsed = Number(budget.percentUsed || 0);
-    const warningState = budget.warningState || 'none';
-
-    const headerRow = el(
-      'header',
-      { className: 'kpi-head' },
-      el('h3', { className: 'kpi-title', textContent: 'Monthly Budget' }),
-      createHeaderLink(hasLimit ? 'Manage' : 'Set budget', () => ctx.navigate('personal'))
-    );
-
-    const kpiLine = el('p', { className: 'kpi tabular-nums' });
-    kpiLine.appendChild(document.createTextNode(formatCents(spentCents)));
-    kpiLine.appendChild(
-      el('span', {
-        className: 'kpi-sub',
-        textContent: hasLimit ? ` / ${formatCents(limitCents)}` : ' spent · no limit set',
-      })
-    );
-
-    const top = el('div', { className: 'kpi-card-top' }, headerRow, kpiLine);
-    const card = el('article', { className: 'card kpi-card' }, top);
-
-    if (hasLimit) {
-      const track = el('div', { className: 'progress-track' });
-      const fill = el('div', { className: 'progress-fill' });
-      fill.style.width = `${Math.min(100, Math.max(0, percentUsed))}%`;
-      if (warningState === 'over_limit') {
-        fill.classList.add('is-over', 'over');
-      } else if (warningState === 'near_limit') {
-        fill.classList.add('is-warning', 'warning');
-      }
-      track.appendChild(fill);
-      top.appendChild(track);
-
-      const remaining = limitCents - spentCents;
-      const metaText =
-        remaining >= 0
-          ? `${percentUsed}% used · ${formatCents(remaining)} remaining`
-          : `${percentUsed}% used · ${formatCents(Math.abs(remaining))} over limit`;
-      const meta = el('p', { className: 'muted tabular-nums', textContent: metaText });
-      meta.style.margin = '0';
-      meta.style.fontSize = '0.75rem';
-      top.appendChild(meta);
-
-      if (warningState === 'over_limit') {
-        card.appendChild(
-          el(
-            'div',
-            { className: 'alert alert-error alert-compact' },
-            makeIcon('error'),
-            el('span', { textContent: `Budget exceeded (${percentUsed}% used)` })
-          )
-        );
-      } else if (warningState === 'near_limit') {
-        card.appendChild(
-          el(
-            'div',
-            { className: 'alert alert-warning alert-compact' },
-            makeIcon('warning'),
-            el('span', { textContent: `Approaching monthly limit (${percentUsed}%)` })
-          )
-        );
-      }
-    } else {
-      const hint = el('p', {
-        className: 'muted',
-        textContent: 'Set a monthly limit to enable 80% and 100% alerts.',
-      });
-      hint.style.margin = '0';
-      hint.style.fontSize = '0.8125rem';
-      top.appendChild(hint);
-    }
-
-    return card;
-  }
-
-  function buildGroupNetCard(settlementsSummary, ctx) {
-    const { el, formatSignedCents } = window.LedgerUtils;
-    const netCents = Number(settlementsSummary?.totalNetCents || 0);
-    const groups = Array.isArray(settlementsSummary?.groups) ? settlementsSummary.groups : [];
-
-    const headerRow = el(
-      'header',
-      { className: 'kpi-head' },
-      el('h3', { className: 'kpi-title', textContent: 'Group Net Balance' }),
-      createHeaderLink('Groups', () => ctx.navigate('groups'))
-    );
-
-    let netText = '$0.00 All settled';
-    let netClass = 'kpi tabular-nums';
-    if (netCents > 0) {
-      netText = `${formatSignedCents(netCents)} owed to you`;
-      netClass = 'kpi tabular-nums text-positive';
-    } else if (netCents < 0) {
-      netText = `${formatSignedCents(netCents)} you owe`;
-      netClass = 'kpi tabular-nums text-negative';
-    }
-
-    const kpiLine = el('p', { className: netClass, textContent: netText });
-    const subText =
-      groups.length > 0
-        ? `Across ${groups.length} active ${groups.length === 1 ? 'group' : 'groups'}`
-        : 'No shared groups yet';
-    const sub = el('p', { className: 'muted', textContent: subText });
-    sub.style.margin = '0';
-
-    const top = el('div', { className: 'kpi-card-top' }, headerRow, kpiLine, sub);
-    const card = el('article', { className: 'card kpi-card' }, top);
-
-    if (groups.length > 0) {
-      const topGroup = groups.find((g) => g.netCents !== 0) || groups[0];
-      const gNet = Number(topGroup.netCents || 0);
-      const valClass =
-        gNet > 0
-          ? 'tabular-nums text-positive'
-          : gNet < 0
-            ? 'tabular-nums text-negative'
-            : 'tabular-nums muted';
-      const valEl = el('span', {
-        className: valClass,
-        textContent: gNet === 0 ? '$0.00' : formatSignedCents(gNet),
-      });
-      valEl.style.fontWeight = '600';
-      valEl.style.fontSize = '0.75rem';
-
-      const nameEl = el('span', { className: 'muted', textContent: topGroup.groupName });
-      nameEl.style.fontSize = '0.75rem';
-      card.appendChild(el('div', { className: 'sub-tile' }, nameEl, valEl));
-    }
-
-    return card;
-  }
-
-  function buildLoansCard(loansData, ctx) {
-    const { el, formatCents } = window.LedgerUtils;
-    const summary = loansData?.summary || {};
-    const activeCount = Number(summary.activeCount || 0);
-    const overdueCount = Number(summary.overdueCount || 0);
-    const lentCents = Number(summary.totalLentPendingCents || 0);
-    const borrowedCents = Number(summary.totalBorrowedPendingCents || 0);
-
-    const headerRow = el(
-      'header',
-      { className: 'kpi-head' },
-      el('h3', { className: 'kpi-title', textContent: 'Informal Loans' }),
-      createHeaderLink('Loans', () => ctx.navigate('loans'))
-    );
-
-    const kpiRow = el('div', {});
-    kpiRow.style.display = 'flex';
-    kpiRow.style.alignItems = 'center';
-    kpiRow.style.flexWrap = 'wrap';
-    kpiRow.style.gap = '10px';
-    kpiRow.appendChild(
-      el('span', {
-        className: 'kpi tabular-nums',
-        textContent: `${activeCount} active`,
-      })
-    );
-    if (overdueCount > 0) {
-      kpiRow.appendChild(
-        el('span', {
-          className: 'badge badge-overdue tabular-nums',
-          textContent: `${overdueCount} overdue`,
-        })
-      );
-    }
-
-    const top = el('div', { className: 'kpi-card-top' }, headerRow, kpiRow);
-
-    const lentTile = el(
-      'div',
-      { className: 'sub-tile-stack' },
-      el('p', { className: 'sub-tile-label', textContent: 'Pending lent' }),
-      el('p', {
-        className: `sub-tile-val tabular-nums ${lentCents > 0 ? 'text-positive' : ''}`.trim(),
-        textContent: formatCents(lentCents),
-      })
-    );
-
-    const borrowedTile = el(
-      'div',
-      { className: 'sub-tile-stack' },
-      el('p', { className: 'sub-tile-label', textContent: 'Pending borrowed' }),
-      el('p', {
-        className: `sub-tile-val tabular-nums ${borrowedCents > 0 ? 'text-negative' : ''}`.trim(),
-        textContent: formatCents(borrowedCents),
-      })
-    );
-
-    const tiles = el('div', { className: 'sub-tile-grid' }, lentTile, borrowedTile);
-    return el('article', { className: 'card kpi-card' }, top, tiles);
-  }
-
-  function buildEmptyState(titleText, subtitleText) {
-    const { el } = window.LedgerUtils;
-    const titleEl = el('p', { textContent: titleText });
-    titleEl.style.margin = '0 0 4px 0';
-    titleEl.style.fontWeight = '600';
-
-    const subEl = subtitleText ? el('p', { className: 'muted', textContent: subtitleText }) : null;
-    if (subEl) {
-      subEl.style.margin = '0';
-      subEl.style.fontSize = '0.875rem';
-    }
-    return el('div', { className: 'empty-state' }, titleEl, subEl);
-  }
-
-  function buildCategoryChartCard(summary, month) {
-    const { el, formatCents } = window.LedgerUtils;
-    const byCategory = Array.isArray(summary?.byCategory) ? summary.byCategory : [];
-    const totalCents = Number(summary?.total_cents || 0);
-
-    const card = el('article', { className: 'card' });
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '20px';
-
-    const titleWrap = el(
-      'div',
-      {},
-      el('h3', { className: 'section-title', textContent: 'Spending by Category' }),
-      el('p', {
-        className: 'muted',
-        textContent: `${formatMonthLabel(month)} breakdown`,
-        style: 'margin: 2px 0 0 0; font-size: 0.75rem;',
-      })
-    );
-    const totalLabel = el('span', {
-      className: 'tabular-nums',
-      textContent: formatCents(totalCents),
-    });
-    totalLabel.style.fontFamily = 'var(--font-headline)';
-    totalLabel.style.fontSize = '1rem';
-    totalLabel.style.fontWeight = '600';
-
-    const header = el('header', { className: 'kpi-head' }, titleWrap, totalLabel);
-    card.appendChild(header);
-
-    if (byCategory.length === 0) {
-      card.appendChild(
-        buildEmptyState(
-          'No expenses logged yet',
-          'Add a personal expense to see your spending breakdown.'
-        )
-      );
-      return { card, canvas: null, items: [] };
-    }
-
-    const chartBox = el('div', { className: 'chart-box-doughnut' });
-    const canvas = el('canvas');
-    canvas.setAttribute('aria-label', 'Doughnut chart showing personal spending by category');
-    chartBox.appendChild(canvas);
-    chartBox.appendChild(
-      el(
-        'div',
-        { className: 'doughnut-center' },
-        el('span', { className: 'doughnut-center-val tabular-nums', textContent: formatCents(totalCents) }),
-        el('span', { className: 'doughnut-center-label', textContent: 'Total' })
-      )
-    );
-
-    const list = el('ul', { className: 'ledger-divide' });
-    list.style.listStyle = 'none';
-    list.style.padding = '0';
-    list.style.margin = '0';
-
-    byCategory.forEach((item, index) => {
-      const color = CHART_PALETTE[index % CHART_PALETTE.length];
-      const pct = totalCents > 0 ? Math.round((item.total_cents / totalCents) * 100) : 0;
-
-      const dot = el('span');
-      dot.style.display = 'inline-block';
-      dot.style.width = '10px';
-      dot.style.height = '10px';
-      dot.style.borderRadius = '999px';
-      dot.style.backgroundColor = color;
-      dot.style.flexShrink = '0';
-
-      const left = el('span', {}, dot, el('span', { textContent: item.category }));
-      left.style.display = 'inline-flex';
-      left.style.alignItems = 'center';
-      left.style.gap = '10px';
-      left.style.fontSize = '0.875rem';
-
-      const amtSpan = el('span', {
-        className: 'tabular-nums',
-        textContent: formatCents(item.total_cents),
-      });
-      amtSpan.style.fontWeight = '600';
-      amtSpan.style.fontSize = '0.875rem';
-
-      const pctSpan = el('span', {
-        className: 'muted tabular-nums',
-        textContent: `${pct}%`,
-      });
-      pctSpan.style.fontSize = '0.75rem';
-      pctSpan.style.minWidth = '32px';
-      pctSpan.style.textAlign = 'right';
-
-      const right = el('span', {}, amtSpan, pctSpan);
-      right.style.display = 'inline-flex';
-      right.style.alignItems = 'center';
-      right.style.gap = '10px';
-
-      const row = el('li', {}, left, right);
-      row.style.display = 'flex';
-      row.style.justifyContent = 'space-between';
-      row.style.alignItems = 'center';
-      row.style.gap = '8px';
-      row.style.padding = '8px 0';
-      list.appendChild(row);
-    });
-
-    card.appendChild(el('div', { className: 'chart-split' }, chartBox, list));
-    return { card, canvas, items: byCategory };
-  }
-
-  function buildDailyChartCard(summary, month) {
-    const { el } = window.LedgerUtils;
-    const dailySeries = Array.isArray(summary?.dailySeries) ? summary.dailySeries : [];
-
-    const card = el('article', { className: 'card' });
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '20px';
-
-    const titleWrap = el(
-      'div',
-      {},
-      el('h3', { className: 'section-title', textContent: 'Daily Spending' }),
-      el('p', {
-        className: 'muted',
-        textContent: formatMonthLabel(month),
-        style: 'margin: 2px 0 0 0; font-size: 0.75rem;',
-      })
-    );
-
-    const header = el('header', { className: 'kpi-head' }, titleWrap);
-    if (dailySeries.length > 0) {
-      header.appendChild(
-        el('span', {
-          className: 'badge badge-neutral tabular-nums',
-          textContent: `${dailySeries.length} active ${dailySeries.length === 1 ? 'day' : 'days'}`,
-        })
-      );
-    }
-    card.appendChild(header);
-
-    if (dailySeries.length === 0) {
-      card.appendChild(
-        buildEmptyState(
-          'No daily spending yet',
-          'Daily totals will appear once you record an expense.'
-        )
-      );
-      return { card, canvas: null, items: [] };
-    }
-
-    const chartBox = el('div', { className: 'chart-box' });
-    const canvas = el('canvas');
-    canvas.setAttribute('aria-label', 'Bar chart showing daily personal spending this month');
-    chartBox.appendChild(canvas);
-    card.appendChild(chartBox);
-
-    return { card, canvas, items: dailySeries };
-  }
-
-  function mountCharts(categoryCanvas, byCategory, dailyCanvas, dailySeries) {
-    if (typeof window.Chart !== 'function') {
-      return;
-    }
-
-    const { formatCents } = window.LedgerUtils;
-
-    if (categoryCanvas && byCategory.length > 0) {
-      const colors = byCategory.map((_, i) => CHART_PALETTE[i % CHART_PALETTE.length]);
-      categoryChart = new window.Chart(categoryCanvas.getContext('2d'), {
-        type: 'doughnut',
-        data: {
-          labels: byCategory.map((item) => item.category),
-          datasets: [
-            {
-              data: byCategory.map((item) => item.total_cents),
-              backgroundColor: colors,
-              borderColor: '#FFFFFF',
-              borderWidth: 2,
-              hoverOffset: 3,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '72%',
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label(context) {
-                  return ` ${context.label}: ${formatCents(Number(context.raw || 0))}`;
-                },
-              },
-            },
-          },
-        },
-      });
-    }
-
-    if (dailyCanvas && dailySeries.length > 0) {
-      dailyChart = new window.Chart(dailyCanvas.getContext('2d'), {
-        type: 'bar',
-        data: {
-          labels: dailySeries.map((item) => formatShortDay(item.date)),
-          datasets: [
-            {
-              label: 'Daily Spending',
-              data: dailySeries.map((item) => item.total_cents / 100),
-              backgroundColor: '#005C55',
-              borderRadius: 4,
-              maxBarThickness: 28,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label(context) {
-                  const item = dailySeries[context.dataIndex];
-                  return ` ${formatCents(item ? item.total_cents : 0)}`;
-                },
-              },
-            },
-          },
-          scales: {
-            x: {
-              border: { display: false },
-              grid: { display: false },
-              ticks: { color: '#3E4947' },
-            },
-            y: {
-              beginAtZero: true,
-              border: { display: false },
-              grid: { color: '#EBEFED' },
-              ticks: {
-                color: '#3E4947',
-                callback(value) {
-                  return `$${value}`;
-                },
-              },
-            },
-          },
-        },
-      });
-    }
-  }
-
-  function buildRecentSpendingSection(expenses, ctx) {
-    const { el, formatCents } = window.LedgerUtils;
-    const recent = Array.isArray(expenses) ? expenses.slice(0, 5) : [];
-
-    const card = el('section', { className: 'card' });
-    card.style.display = 'flex';
-    card.style.flexDirection = 'column';
-    card.style.gap = '12px';
-
-    const header = el(
-      'header',
-      { className: 'kpi-head' },
-      el('h3', { className: 'section-title', textContent: 'Recent Spending' }),
-      createHeaderLink('View all', () => ctx.navigate('personal'))
-    );
-    card.appendChild(header);
-
-    if (recent.length === 0) {
-      card.appendChild(
-        buildEmptyState(
-          'No recent personal expenses',
-          'Use "+ Add Expense" above to log your first purchase.'
-        )
-      );
-      return card;
-    }
-
-    const list = el('div', { className: 'ledger-divide' });
-    recent.forEach((expense) => {
-      const hasNote = expense.note && expense.note.trim();
-      const titleText = hasNote ? expense.note.trim() : expense.category;
-      const metaText = hasNote
-        ? `${expense.category} · ${formatDateLabel(expense.expense_date)}`
-        : formatDateLabel(expense.expense_date);
-
-      const iconTile = el(
-        'span',
-        { className: 'icon-tile' },
-        makeIcon(CATEGORY_ICONS[expense.category] || 'receipt_long')
-      );
-
-      const titleEl = el('p', { textContent: titleText });
-      titleEl.style.margin = '0';
-      titleEl.style.fontWeight = '600';
-      titleEl.style.fontSize = '0.9375rem';
-
-      const metaEl = el('p', { className: 'muted', textContent: metaText });
-      metaEl.style.margin = '0';
-      metaEl.style.fontSize = '0.75rem';
-
-      const leftGroup = el('div', {}, iconTile, el('div', {}, titleEl, metaEl));
-      leftGroup.style.display = 'flex';
-      leftGroup.style.alignItems = 'center';
-      leftGroup.style.gap = '12px';
-      leftGroup.style.minWidth = '0';
-
-      const amountEl = el('span', {
-        className: 'tabular-nums',
-        textContent: formatCents(expense.amount_cents),
-      });
-      amountEl.style.fontFamily = 'var(--font-headline)';
-      amountEl.style.fontWeight = '600';
-      amountEl.style.fontSize = '1rem';
-
-      const row = el('div', {}, leftGroup, amountEl);
-      row.style.display = 'flex';
-      row.style.justifyContent = 'space-between';
-      row.style.alignItems = 'center';
-      row.style.gap = '12px';
-      row.style.padding = '12px 0';
-      list.appendChild(row);
-    });
-
-    card.appendChild(list);
-    return card;
+    openDialog(hasLimit ? 'Edit Monthly Budget' : 'Set Monthly Budget', form);
+    limitInput.focus();
   }
 
   async function render(containerEl, ctx) {
     const token = ++activeRenderToken;
-    destroyCharts();
-
-    const { el, getCurrentMonth } = window.LedgerUtils;
+    const {
+      el,
+      formatCents,
+      formatOpticalCents,
+      waveOverlay,
+      updatePendingBadge,
+      getCurrentMonth,
+      announce,
+    } = window.LedgerUtils;
     const api = window.LedgerApi;
     const month = (ctx && ctx.state && ctx.state.selectedMonth) || getCurrentMonth();
 
-    containerEl.replaceChildren(
-      el('div', { className: 'card muted', textContent: 'Loading overview...' })
-    );
+    if (containerEl.childElementCount === 0) {
+      containerEl.replaceChildren(
+        el('div', { className: 'card muted', textContent: 'Loading overview...' })
+      );
+    }
 
     try {
-      const [budget, summary, settlementsSummary, loansData, expensesData] = await Promise.all([
-        api.getBudget(month),
-        api.getExpenseSummary(month),
-        api.getSettlementsSummary(),
-        api.getLoans(),
-        api.getExpenses(month),
-      ]);
+      const [budget, summary, settlementsSummary, loansData, expensesData, goalsData, pendingData, pendingSettleData, notifData] =
+        await Promise.all([
+          api.getBudget(month),
+          api.getExpenseSummary(month),
+          api.getSettlementsSummary(),
+          api.getLoans(),
+          api.getExpenses(month),
+          api.getGoals(month),
+          api.getPendingGroupApprovals(),
+          api.getPendingSettlements(),
+          api.getNotifications(month).catch(() => null),
+        ]);
 
       if (token !== activeRenderToken || !containerEl.isConnected) {
         return;
       }
 
-      const userName = ctx && ctx.user && ctx.user.name ? ctx.user.name : 'Student';
-      const heading = el('h2', { textContent: `Welcome back, ${userName}` });
-      heading.setAttribute('tabindex', '-1');
-      const subtitle = el('p', {
-        className: 'muted',
-        textContent: formatMonthLabel(month),
+      const expenses = Array.isArray(expensesData?.expenses) ? expensesData.expenses : [];
+      const goals = Array.isArray(goalsData?.goals) ? goalsData.goals : [];
+      const goalContributions = Array.isArray(goalsData?.recentContributions)
+        ? goalsData.recentContributions
+        : [];
+      const loans = Array.isArray(loansData?.loans) ? loansData.loans : [];
+      const pendingApprovals = Array.isArray(pendingData?.pendingApprovals)
+        ? pendingData.pendingApprovals
+        : [];
+      const pendingTransfers = Array.isArray(pendingSettleData?.pendingTransfers)
+        ? pendingSettleData.pendingTransfers
+        : [];
+
+      const hasLimit = budget.limit_cents !== null && budget.limit_cents !== undefined;
+      const budgetLimitCents = hasLimit ? Number(budget.limit_cents) : 0;
+      const spentCents = Number(budget.spent_cents || 0);
+      const savedThisMonthCents = Number(goalsData?.savedThisMonthCents || 0);
+      const allocatedCents = spentCents + savedThisMonthCents;
+      const safeLeftCents = hasLimit ? budgetLimitCents - allocatedCents : 0;
+      const allocatedPct =
+        hasLimit && budgetLimitCents > 0
+          ? Math.round((allocatedCents / budgetLimitCents) * 100)
+          : hasLimit && allocatedCents > 0
+            ? 100
+            : 0;
+      const daysLeft = getRemainingDaysInMonth(month);
+      const safeDailyCents = hasLimit ? Math.max(0, Math.round(safeLeftCents / daysLeft)) : 0;
+
+      // 1. Left Dark Pine Hero Card
+      const heroFill = el('div', {
+        className: `hero-fill ${allocatedPct >= 100 ? 'over' : allocatedPct >= 80 ? 'warn' : ''}`.trim(),
       });
-      subtitle.style.margin = '2px 0 0 0';
+      heroFill.style.width = `${Math.min(100, Math.max(0, allocatedPct))}%`;
 
-      const addExpenseBtn = el(
-        'button',
-        { type: 'button', className: 'btn btn-primary' },
-        makeIcon('add'),
-        el('span', { textContent: 'Add Expense' })
+      const addExpBtn = el('button', {
+        type: 'button',
+        className: 'btn-hero-white',
+        textContent: '+ Add Expense',
+        onClick: () => window.LedgerQuickAdd?.open('expense', ctx),
+      });
+
+      const budgetBtn = el('button', {
+        type: 'button',
+        className: 'btn-hero-ghost',
+        textContent: hasLimit ? 'Edit Budget' : 'Set Budget',
+        onClick: () => openBudgetModal(budget, month, ctx),
+      });
+
+      const safeTagText = !hasLimit
+        ? 'No limit set'
+        : safeLeftCents >= 0
+          ? `${formatCents(safeDailyCents)}/day safe`
+          : `Over by ${formatCents(Math.abs(safeLeftCents))}`;
+
+      const heroSubText = hasLimit
+        ? savedThisMonthCents > 0
+          ? `${formatCents(spentCents)} spent · ${formatCents(savedThisMonthCents)} saved of ${formatCents(budgetLimitCents)} (${allocatedPct}%)`
+          : `${formatCents(spentCents)} spent of ${formatCents(budgetLimitCents)} (${allocatedPct}% used)`
+        : 'Set a monthly budget to unlock safe daily spend limits';
+
+      const heroFigureNode = hasLimit
+        ? formatOpticalCents(safeLeftCents)
+        : formatOpticalCents(spentCents);
+
+      const safeTagCls = !hasLimit
+        ? 'safe-daily-tag tabular-nums'
+        : safeLeftCents < 0
+          ? 'safe-daily-tag over tabular-nums'
+          : allocatedPct >= 80
+            ? 'safe-daily-tag warn tabular-nums'
+            : 'safe-daily-tag tabular-nums';
+
+      const leftHero = el(
+        'section',
+        { className: 'allowance-card' },
+        allowanceLineArt(),
+        el(
+          'div',
+          { className: 'allowance-top' },
+          el('span', { className: 'glass-tag', textContent: `${formatShortMonth(month) || 'Monthly'} Budget` }),
+          el('span', { className: safeTagCls, textContent: safeTagText })
+        ),
+        el(
+          'div',
+          { className: 'hero-balance-block' },
+          el('div', { className: 'hero-figure' }, heroFigureNode),
+          el('div', { className: 'hero-sub tabular-nums', textContent: heroSubText })
+        ),
+        el(
+          'div',
+          { className: 'hero-bottom' },
+          hasLimit ? el('div', { className: 'hero-track' }, heroFill) : null,
+          el('div', { className: 'hero-btns' }, addExpBtn, budgetBtn)
+        )
       );
-      addExpenseBtn.addEventListener('click', () => openQuickAddExpenseDialog(ctx));
 
-      const topBar = el(
+      // 2. Right 2x2 Summary Bento Cards
+      const groupNetCents = Number(settlementsSummary?.totalNetCents || 0);
+      const groupList = Array.isArray(settlementsSummary?.groups) ? settlementsSummary.groups : [];
+      const groupCard = el(
+        'article',
+        {
+          className: 'bento-stat clickable-card',
+          onClick: () => ctx.navigate('groups'),
+        },
+        window.LedgerUtils.waveOverlay('rgba(11, 79, 70, 0.06)'),
+        el(
+          'div',
+          { className: 'bento-stat-head' },
+          el('span', { className: 'bento-stat-label', textContent: 'Groups Net' }),
+          el('span', {
+            className: `tag ${groupNetCents < 0 ? 't-red' : 't-mint'}`,
+            textContent: `${groupList.length} ${groupList.length === 1 ? 'group' : 'groups'}`,
+          })
+        ),
+        el(
+          'div',
+          {},
+          el('div', { className: 'bento-stat-val' }, formatOpticalCents(groupNetCents, { signed: groupNetCents !== 0 })),
+          el('div', {
+            className: 'bento-stat-sub',
+            textContent:
+              groupList.length === 0
+                ? 'No groups yet'
+                : groupNetCents > 0
+                  ? 'Owed to you'
+                  : groupNetCents < 0
+                    ? 'You owe'
+                    : 'All settled',
+          })
+        )
+      );
+
+      const loanSummary = loansData?.summary || {};
+      const lentPending = Number(loanSummary.totalLentPendingCents || 0);
+      const borrowedPending = Number(loanSummary.totalBorrowedPendingCents || 0);
+      const netLoansCents = lentPending - borrowedPending;
+      const overdueLoans = Number(loanSummary.overdueCount || 0);
+      const activeLoans = Number(loanSummary.activeCount || 0);
+
+      const loansCard = el(
+        'article',
+        {
+          className: 'bento-stat clickable-card',
+          onClick: () => ctx.navigate('loans'),
+        },
+        waveOverlay('rgba(190, 18, 60, 0.05)'),
+        el(
+          'div',
+          { className: 'bento-stat-head' },
+          el('span', { className: 'bento-stat-label', textContent: 'Friend IOUs' }),
+          el('span', {
+            className: `tag ${overdueLoans > 0 ? 't-red' : 't-mint'}`,
+            textContent: overdueLoans > 0 ? `${overdueLoans} overdue` : `${activeLoans} active`,
+          })
+        ),
+        el(
+          'div',
+          {},
+          el('div', { className: 'bento-stat-val' }, formatOpticalCents(netLoansCents, { signed: netLoansCents !== 0 })),
+          el('div', {
+            className: 'bento-stat-sub',
+            textContent: activeLoans === 0 ? 'No pending loans' : 'Net lent & borrowed',
+          })
+        )
+      );
+
+      const primaryGoal = goals[0] || null;
+      const goalsCard = el(
+        'article',
+        {
+          className: 'bento-stat clickable-card',
+          onClick: () =>
+            primaryGoal
+              ? window.LedgerQuickAdd?.open('goal', ctx, primaryGoal.id)
+              : window.LedgerQuickAdd?.open('goal', ctx),
+        },
+        waveOverlay('rgba(49, 46, 129, 0.05)'),
+        el(
+          'div',
+          { className: 'bento-stat-head' },
+          el('span', {
+            className: 'bento-stat-label',
+            textContent: primaryGoal ? primaryGoal.title : 'Savings Goal',
+          }),
+          el('span', {
+            className: `tag ${primaryGoal?.achieved ? 't-mint' : 't-indigo'}`,
+            textContent: primaryGoal ? (primaryGoal.achieved ? 'Achieved!' : `${primaryGoal.percent}%`) : 'New',
+          })
+        ),
+        el(
+          'div',
+          {},
+          el('div', { className: 'bento-stat-val' }, formatOpticalCents(primaryGoal ? primaryGoal.saved_cents : 0)),
+          el('div', {
+            className: 'bento-stat-sub tabular-nums',
+            textContent: primaryGoal ? `Target ${formatCents(primaryGoal.target_cents)}` : 'Tap to set a goal',
+          })
+        )
+      );
+
+      const paceLabel = !hasLimit
+        ? 'Not set'
+        : allocatedPct >= 100
+          ? 'Over limit'
+          : allocatedPct >= 80
+            ? 'Near limit'
+            : 'On track';
+      const paceTagCls = !hasLimit
+        ? 't-amber'
+        : allocatedPct >= 100
+          ? 't-red'
+          : allocatedPct >= 80
+            ? 't-amber'
+            : 't-mint';
+
+      const paceCard = el(
+        'article',
+        {
+          className: 'bento-stat clickable-card',
+          onClick: () => ctx.navigate('personal'),
+        },
+        waveOverlay('rgba(180, 83, 9, 0.05)'),
+        el(
+          'div',
+          { className: 'bento-stat-head' },
+          el('span', { className: 'bento-stat-label', textContent: 'Monthly Pace' }),
+          el('span', {
+            className: `tag ${paceTagCls}`,
+            textContent: hasLimit ? `${allocatedPct}%` : 'Unset',
+          })
+        ),
+        el(
+          'div',
+          {},
+          el('div', { className: 'bento-stat-val', textContent: paceLabel }),
+          el('div', {
+            className: 'bento-stat-sub',
+            textContent: `${daysLeft} days left in ${formatShortMonth(month) || 'month'}`,
+          })
+        )
+      );
+
+      const topBentoRow = el(
         'div',
-        { className: 'dashboard-header' },
-        el('div', {}, heading, subtitle),
-        addExpenseBtn
+        { className: 'hero-bento-grid' },
+        leftHero,
+        el('div', { className: 'summary-bento' }, groupCard, loansCard, goalsCard, paceCard)
       );
 
-      const kpiGrid = el(
+      // 3. High-Contrast Jewel-Tone Quick Action Bento
+      const qaDefs = [
+        { label: 'Add Expense', hint: 'Log daily purchase', cls: 'j-pine', d: 'M12 5v14M5 12h14', mode: 'expense' },
+        { label: 'Split Bill', hint: 'Share with group', cls: 'j-indigo', d: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5', mode: 'split' },
+        { label: 'Track IOU', hint: 'Lent or borrowed', cls: 'j-amber', d: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', mode: 'iou' },
+        { label: 'Save to Goal', hint: 'Set aside funds', cls: 'j-berry', d: 'M3 3v18h18M7 14l4-4 4 3 5-6', mode: 'goal' },
+      ];
+      const qaBento = el(
         'div',
-        { className: 'kpi-grid-3' },
-        buildBudgetCard(budget, ctx),
-        buildGroupNetCard(settlementsSummary, ctx),
-        buildLoansCard(loansData, ctx)
+        { className: 'qa-bento' },
+        ...qaDefs.map((q) =>
+          el(
+            'button',
+            {
+              type: 'button',
+              className: `qa-card ${q.cls}`,
+              onClick: () => window.LedgerQuickAdd?.open(q.mode, ctx),
+            },
+            waveOverlay('rgba(255, 255, 255, 0.14)'),
+            el('span', { className: 'frosted-badge' }, svgPath(q.d)),
+            el('div', {}, el('div', { className: 'qa-title', textContent: q.label }), el('div', { className: 'qa-hint', textContent: q.hint }))
+          )
+        )
       );
 
-      const categoryCardObj = buildCategoryChartCard(summary, month);
-      const dailyCardObj = buildDailyChartCard(summary, month);
-      const chartsGrid = el('div', { className: 'grid-2' }, categoryCardObj.card, dailyCardObj.card);
+      // 4. Build Real "Needs Your Action" items (pending group approvals + active overdue/pending loans)
+      const pendingCards = [];
+      pendingApprovals.forEach((item) => {
+        const approveBtn = el('button', { type: 'button', className: 'chip-btn main', textContent: '✓ Approve' });
+        const disputeBtn = el('button', { type: 'button', className: 'chip-btn danger', textContent: '✕ Dispute' });
 
-      const recentSection = buildRecentSpendingSection(expensesData?.expenses, ctx);
+        const act = async (status) => {
+          approveBtn.disabled = true;
+          disputeBtn.disabled = true;
+          try {
+            await api.confirmSharedExpense(item.groupId, item.expenseId, status);
+            announce(status === 'confirmed' ? 'Bill approved.' : 'Bill disputed.', 'success');
+            await ctx.refreshAll();
+          } catch (err) {
+            announce(err.message || 'Action failed.', 'error');
+            approveBtn.disabled = false;
+            disputeBtn.disabled = false;
+          }
+        };
 
-      const stack = el('div', {}, topBar, kpiGrid, chartsGrid, recentSection);
-      stack.style.display = 'flex';
-      stack.style.flexDirection = 'column';
-      stack.style.gap = '24px';
+        approveBtn.addEventListener('click', () => act('confirmed'));
+        disputeBtn.addEventListener('click', () => act('rejected'));
 
-      containerEl.replaceChildren(stack);
+        pendingCards.push(
+          el(
+            'article',
+            { className: 'pending-card' },
+            waveOverlay('rgba(13, 148, 136, 0.055)'),
+            el(
+              'div',
+              { className: 'p-head' },
+              el('span', { className: 'p-dot teal' }),
+              el(
+                'div',
+                {},
+                el('div', { className: 'p-title', textContent: `${item.description} (${formatCents(item.total_cents)})` }),
+                el('div', {
+                  className: 'p-meta',
+                  textContent: `${item.groupName} · ${item.paid_by_name} paid · Your share ${formatCents(item.share_cents)}`,
+                })
+              )
+            ),
+            el('div', { className: 'p-actions' }, approveBtn, disputeBtn)
+          )
+        );
+      });
 
-      mountCharts(
-        categoryCardObj.canvas,
-        categoryCardObj.items,
-        dailyCardObj.canvas,
-        dailyCardObj.items
+      pendingTransfers.forEach((tr) => {
+        const markBtn = el('button', {
+          type: 'button',
+          className: 'chip-btn main',
+          textContent: '✓ Mark Paid',
+        });
+        markBtn.addEventListener('click', async () => {
+          markBtn.disabled = true;
+          try {
+            await api.createSettlement({
+              group_id: tr.groupId,
+              payer_id: tr.fromUserId,
+              receiver_id: tr.toUserId,
+              amount_cents: tr.amountCents,
+              note: 'Settled from Home',
+            });
+            announce('Group payment settled.', 'success');
+            await ctx.refreshAll();
+          } catch (err) {
+            announce(err.message || 'Could not settle payment.', 'error');
+            markBtn.disabled = false;
+          }
+        });
+
+        pendingCards.push(
+          el(
+            'article',
+            { className: 'pending-card' },
+            waveOverlay(tr.iAmPayer ? 'rgba(220, 38, 38, 0.05)' : 'rgba(13, 148, 136, 0.055)'),
+            el(
+              'div',
+              { className: 'p-head' },
+              el('span', { className: `p-dot ${tr.iAmPayer ? 'red' : 'teal'}` }),
+              el(
+                'div',
+                {},
+                el('div', {
+                  className: 'p-title',
+                  textContent: tr.iAmPayer
+                    ? `You owe ${tr.toName} ${formatCents(tr.amountCents)}`
+                    : `${tr.fromName} owes you ${formatCents(tr.amountCents)}`,
+                }),
+                el('div', {
+                  className: 'p-meta',
+                  textContent: `${tr.groupName} · Approved bill balance`,
+                })
+              )
+            ),
+            el('div', { className: 'p-actions' }, markBtn)
+          )
+        );
+      });
+
+      const activePendingLoans = loans.filter((l) => {
+        const st = l.effective_status || l.status;
+        return st === 'pending' || st === 'overdue';
+      });
+      activePendingLoans.slice(0, 4).forEach((loan) => {
+        const st = loan.effective_status || loan.status;
+        const isOverdue = st === 'overdue';
+        const isLent = loan.direction === 'lent';
+        const repayBtn = el('button', {
+          type: 'button',
+          className: 'chip-btn main',
+          textContent: isLent ? '✓ Mark Paid' : '✓ Mark Repaid',
+        });
+
+        repayBtn.addEventListener('click', async () => {
+          repayBtn.disabled = true;
+          try {
+            await api.repayLoan(loan.id);
+            announce('Loan marked as repaid.', 'success');
+            await ctx.refreshAll();
+          } catch (err) {
+            announce(err.message || 'Could not update loan.', 'error');
+            repayBtn.disabled = false;
+          }
+        });
+
+        pendingCards.push(
+          el(
+            'article',
+            { className: 'pending-card' },
+            waveOverlay(isOverdue ? 'rgba(220, 38, 38, 0.05)' : 'rgba(217, 119, 6, 0.055)'),
+            el(
+              'div',
+              { className: 'p-head' },
+              el('span', { className: `p-dot ${isOverdue ? 'red' : 'amber'}` }),
+              el(
+                'div',
+                {},
+                el('div', {
+                  className: 'p-title',
+                  textContent: isLent
+                    ? `${loan.counterparty_name} owes you ${formatCents(loan.remaining_cents ?? loan.amount_cents)}`
+                    : `Borrowed from ${loan.counterparty_name} · ${formatCents(loan.remaining_cents ?? loan.amount_cents)}`,
+                }),
+                el('div', {
+                  className: 'p-meta',
+                  textContent: `${isOverdue ? 'Overdue since' : 'Due'} ${formatDateLabel(loan.due_date)}${loan.note ? ` · ${loan.note}` : ''}`,
+                })
+              )
+            ),
+            el('div', { className: 'p-actions' }, repayBtn)
+          )
+        );
+      });
+
+      updatePendingBadge(notifData ? Number(notifData.count || 0) : pendingCards.length);
+
+      const srHeading = el('h2', { className: 'sr-only', textContent: 'Home Overview' });
+      srHeading.setAttribute('tabindex', '-1');
+      const nodes = [srHeading, topBentoRow, qaBento];
+
+      if (!hasLimit && expenses.length === 0 && goals.length === 0 && pendingCards.length === 0) {
+        nodes.push(
+          el(
+            'section',
+            { className: 'empty-guide' },
+            el(
+              'div',
+              { className: 'sec-head' },
+              el(
+                'div',
+                {},
+                el('h2', { className: 'sec-title', textContent: 'Start in 3 simple steps' }),
+                el('p', { className: 'sec-sub', textContent: 'Set your monthly limit, log spending, or create a group.' })
+              ),
+              el('button', {
+                type: 'button',
+                className: 'chip-btn main',
+                textContent: 'Set Monthly Budget',
+                onClick: () => openBudgetModal(budget, month, ctx),
+              })
+            ),
+            el(
+              'div',
+              { className: 'guide-grid' },
+              el('div', { className: 'guide-step' }, el('span', { className: 'guide-num', textContent: 'STEP 1' }), el('strong', { textContent: 'Set monthly budget' }), el('span', { className: 'item-sub', textContent: 'Get safe daily spend limits.' })),
+              el('div', { className: 'guide-step' }, el('span', { className: 'guide-num', textContent: 'STEP 2' }), el('strong', { textContent: 'Log expenses & goals' }), el('span', { className: 'item-sub', textContent: 'Track purchases and savings.' })),
+              el('div', { className: 'guide-step' }, el('span', { className: 'guide-num', textContent: 'STEP 3' }), el('strong', { textContent: 'Split & track IOUs' }), el('span', { className: 'item-sub', textContent: 'Keep roommate balances fair.' }))
+            )
+          )
+        );
+      }
+
+      if (pendingCards.length > 0) {
+        nodes.push(
+          el(
+            'section',
+            { id: 'needs-action-section' },
+            el(
+              'div',
+              { className: 'sec-head' },
+              el(
+                'div',
+                {},
+                el('h2', { className: 'sec-title', textContent: 'Needs Your Action' }),
+                el('p', { className: 'sec-sub', textContent: 'Approve shared bills and settle loans' })
+              ),
+              el('span', { className: 'pill-count tabular-nums', textContent: `${pendingCards.length} waiting` })
+            ),
+            el('div', { className: 'h-scroll' }, ...pendingCards)
+          )
+        );
+      }
+
+      // 5. Lower Split: Left (Upcoming & Goals) | Right (Spending Mix + Recent Activity)
+      const leftStackItems = [];
+      activePendingLoans.slice(0, 2).forEach((loan) => {
+        const isOverdue = (loan.effective_status || loan.status) === 'overdue';
+        const isLent = loan.direction === 'lent';
+        leftStackItems.push(
+          el(
+            'article',
+            { className: 'item-card clickable-card', onClick: () => ctx.navigate('loans') },
+            waveOverlay(isOverdue ? 'rgba(190, 18, 60, 0.05)' : 'rgba(180, 83, 9, 0.05)'),
+            el('span', { className: `squircle ${isOverdue ? 'sq-rose' : 'sq-amber'}` }, svgPath('M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-14v4l3 3')),
+            el(
+              'div',
+              { className: 'item-body' },
+              el('div', {
+                className: 'item-title',
+                textContent: isLent ? `${loan.counterparty_name} Loan` : `Loan from ${loan.counterparty_name}`,
+              }),
+              el('div', {
+                className: 'item-sub',
+                textContent: `${loan.note || (isLent ? 'Lent' : 'Borrowed')} · Due ${formatDateLabel(loan.due_date)}`,
+              }),
+              el(
+                'div',
+                { className: 'item-tags' },
+                el('span', {
+                  className: `tag ${isOverdue ? 't-red' : 't-amber'}`,
+                  textContent: isOverdue ? 'Overdue' : 'Pending',
+                }),
+                el('span', {
+                  className: 'tag t-indigo tabular-nums',
+                  textContent: formatCents(loan.remaining_cents ?? loan.amount_cents),
+                })
+              )
+            )
+          )
+        );
+      });
+
+      goals.slice(0, 2).forEach((goal) => {
+        leftStackItems.push(
+          el(
+            'article',
+            {
+              className: 'item-card clickable-card',
+              onClick: () => window.LedgerQuickAdd?.open('goal', ctx, goal.id),
+            },
+            waveOverlay('rgba(11, 79, 70, 0.055)'),
+            el('span', { className: 'squircle sq-mint' }, svgPath('M12 20V10M18 20V4M6 20v-4')),
+            el(
+              'div',
+              { className: 'item-body' },
+              el('div', { className: 'item-title', textContent: goal.title }),
+              el('div', {
+                className: 'item-sub tabular-nums',
+                textContent: `${formatCents(goal.saved_cents)} saved of ${formatCents(goal.target_cents)}`,
+              }),
+              el(
+                'div',
+                { className: 'item-tags' },
+                el('span', {
+                  className: 'tag t-mint tabular-nums',
+                  textContent: goal.achieved ? 'Achieved!' : `${goal.percent}% saved`,
+                }),
+                el('span', { className: 'tag t-indigo', textContent: '+ Save' })
+              )
+            )
+          )
+        );
+      });
+
+      if (leftStackItems.length === 0) {
+        leftStackItems.push(
+          el(
+            'article',
+            {
+              className: 'item-card clickable-card',
+              onClick: () => window.LedgerQuickAdd?.open('goal', ctx),
+            },
+            waveOverlay('rgba(11, 79, 70, 0.05)'),
+            el('span', { className: 'squircle sq-mint' }, svgPath('M12 20V10M18 20V4M6 20v-4')),
+            el(
+              'div',
+              { className: 'item-body' },
+              el('div', { className: 'item-title', textContent: 'Create a Savings Goal' }),
+              el('div', { className: 'item-sub', textContent: 'Set aside funds from your monthly budget without counting as spending.' }),
+              el('div', { className: 'item-tags' }, el('span', { className: 'tag t-mint', textContent: '+ Add Goal' }))
+            )
+          )
+        );
+      }
+
+      const leftCol = el(
+        'section',
+        {},
+        el(
+          'div',
+          { className: 'sec-head' },
+          el('h2', { className: 'sec-title', textContent: 'Upcoming & Goals' }),
+          el('button', {
+            type: 'button',
+            className: 'pill-count',
+            textContent: 'Manage',
+            onClick: () => ctx.navigate('more'),
+          })
+        ),
+        el('div', { className: 'stack-cards' }, ...leftStackItems)
       );
+
+      // Right Column: Spending Mix + Combined Recent Expenses & Goal Transfers
+      const byCategory = Array.isArray(summary?.byCategory) ? summary.byCategory : [];
+      const totalSummaryCents = Number(summary?.total_cents || 0);
+      const rightStack = [];
+
+      if (byCategory.length > 0 && totalSummaryCents > 0) {
+        const mixBar = el('div', { className: 'mix-bar' });
+        const mixLeg = el('div', { className: 'mix-legend' });
+        byCategory.slice(0, 4).forEach((cat) => {
+          const styleMeta = window.LedgerUtils.getCategoryMeta(cat.category);
+          const pct = Math.max(2, Math.round((cat.total_cents / totalSummaryCents) * 100));
+          const part = el('div', {});
+          part.style.width = `${pct}%`;
+          part.style.background = styleMeta.color;
+          mixBar.appendChild(part);
+          const dot = el('span', { className: 'leg-dot' });
+          dot.style.background = styleMeta.color;
+          mixLeg.appendChild(el('span', { className: 'leg-item' }, dot, `${cat.category} ${pct}%`));
+        });
+        rightStack.push(
+          el(
+            'div',
+            { className: 'mix-card' },
+            waveOverlay('rgba(11, 79, 70, 0.045)'),
+            el('div', { className: 'item-title', textContent: 'Spending Mix' }),
+            mixBar,
+            mixLeg
+          )
+        );
+      }
+
+      const activityFeed = [
+        ...expenses.map((exp) => ({
+          kind: 'expense',
+          date: exp.expense_date,
+          id: exp.id,
+          category: exp.category,
+          title: exp.note?.trim() || exp.category,
+          sub: `${exp.category} · ${formatDateLabel(exp.expense_date)}`,
+          tag: exp.category,
+          cents: exp.amount_cents,
+          styleMeta: window.LedgerUtils.getCategoryMeta(exp.category),
+        })),
+        ...goalContributions.map((gc) => ({
+          kind: 'goal',
+          date: gc.contributed_date,
+          id: gc.id + 1000000,
+          title: gc.goal_title || 'Savings Goal',
+          sub: `${gc.note?.trim() || 'Set aside from budget'} · ${formatDateLabel(gc.contributed_date)}`,
+          tag: 'Goal Saved',
+          cents: gc.amount_cents,
+          styleMeta: { sq: 'sq-mint', tag: 't-mint', wave: 'rgba(11, 79, 70, 0.055)' },
+        })),
+      ]
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id)
+        .slice(0, 6);
+
+      if (activityFeed.length === 0) {
+        rightStack.push(
+          el(
+            'article',
+            { className: 'item-card' },
+            waveOverlay('rgba(11, 79, 70, 0.045)'),
+            el('div', { className: 'item-body' }, el('div', { className: 'item-title', textContent: 'No spending logged yet' }), el('div', { className: 'item-sub', textContent: 'Tap "+ Add Expense" above to record your first entry.' }))
+          )
+        );
+      } else {
+        activityFeed.forEach((item) => {
+          const isGoal = item.kind === 'goal';
+          rightStack.push(
+            el(
+              'article',
+              { className: 'item-card' },
+              waveOverlay(item.styleMeta.wave),
+              el(
+                'span',
+                { className: `squircle ${item.styleMeta.sq}` },
+                isGoal
+                  ? svgPath('M12 20V10M18 20V4M6 20v-4')
+                  : window.LedgerUtils.makeCategoryIcon(item.category, 19)
+              ),
+              el(
+                'div',
+                { className: 'item-body' },
+                el('div', { className: 'item-title', textContent: item.title }),
+                el('div', { className: 'item-sub', textContent: item.sub }),
+                el('div', { className: 'item-tags' }, el('span', { className: `tag ${item.styleMeta.tag}`, textContent: item.tag }))
+              ),
+              el(
+                'div',
+                { className: `item-amt ${isGoal ? 'text-positive' : ''}`.trim() },
+                formatOpticalCents(isGoal ? item.cents : -item.cents, { signed: isGoal })
+              )
+            )
+          );
+        });
+      }
+
+      const rightCol = el(
+        'section',
+        {},
+        el(
+          'div',
+          { className: 'sec-head' },
+          el('h2', { className: 'sec-title', textContent: 'Recent Activity' }),
+          el('button', {
+            type: 'button',
+            className: 'pill-count tabular-nums',
+            textContent: `Spent ${formatCents(spentCents)}`,
+            onClick: () => ctx.navigate('personal'),
+          })
+        ),
+        el('div', { className: 'stack-cards' }, ...rightStack)
+      );
+
+      nodes.push(el('div', { className: 'desk-split' }, leftCol, rightCol));
+      containerEl.replaceChildren(...nodes);
     } catch (err) {
-      if (token !== activeRenderToken) {
-        return;
-      }
-      if (isAuthError(err)) {
-        throw err;
-      }
+      if (token !== activeRenderToken) return;
+      if (err?.status === 401) throw err;
 
       const retryBtn = el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
         textContent: 'Try again',
+        onClick: () => render(containerEl, ctx),
       });
-      retryBtn.addEventListener('click', () => render(containerEl, ctx));
-
-      const errCard = el(
-        'div',
-        { className: 'card' },
-        el('div', {
-          className: 'alert alert-error',
-          textContent: err.message || 'Failed to load dashboard overview.',
-        }),
-        retryBtn
+      containerEl.replaceChildren(
+        el(
+          'div',
+          { className: 'card' },
+          el('div', { className: 'alert alert-error', textContent: err.message || 'Failed to load dashboard overview.' }),
+          retryBtn
+        )
       );
-      containerEl.replaceChildren(errCard);
     }
   }
 

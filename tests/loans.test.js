@@ -33,7 +33,7 @@ async function registerUser(name, email, password = 'password123') {
   });
   assert.equal(res.status, 201);
   const body = await res.json();
-  return { user: body.user, cookie: extractSessionCookie(res) };
+  return { user: body.user, cookie: extractSessionCookie(res), csrfToken: body.csrfToken };
 }
 
 test.before(async () => {
@@ -76,7 +76,7 @@ test('loans endpoints require authentication', async () => {
 });
 
 test('loans validation rejects invalid payloads', async () => {
-  const { cookie } = await registerUser('Validator', 'validator@example.com');
+  const { cookie, csrfToken } = await registerUser('Validator', 'validator@example.com');
   const futureDate = formatUtcDateOffset(7);
 
   const invalidCases = [
@@ -143,6 +143,7 @@ test('loans validation rejects invalid payloads', async () => {
       headers: {
         'Content-Type': 'application/json',
         Cookie: cookie,
+        'X-CSRF-Token': csrfToken,
       },
       body: JSON.stringify(payload),
     });
@@ -164,7 +165,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 1. Alice creates an overdue lent loan (due yesterday)
   const overdueLentRes = await fetch(`${baseUrl}/api/loans`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
     body: JSON.stringify({
       direction: 'lent',
       counterparty_name: 'Charlie',
@@ -185,7 +186,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 2. Alice creates a borrowed loan due today (not overdue yet)
   const todayBorrowedRes = await fetch(`${baseUrl}/api/loans`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
     body: JSON.stringify({
       direction: 'borrowed',
       counterparty_name: 'Dana',
@@ -203,7 +204,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 3. Alice creates two more lent loans due later (same date to test id DESC tie-breaker)
   const futureLent1Res = await fetch(`${baseUrl}/api/loans`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
     body: JSON.stringify({
       direction: 'lent',
       counterparty_name: 'Eve',
@@ -216,7 +217,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
 
   const futureLent2Res = await fetch(`${baseUrl}/api/loans`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
     body: JSON.stringify({
       direction: 'lent',
       counterparty_name: 'Frank',
@@ -230,7 +231,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 4. Alice creates a future borrowed loan that will be repaid
   const toRepayRes = await fetch(`${baseUrl}/api/loans`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
     body: JSON.stringify({
       direction: 'borrowed',
       counterparty_name: 'Grace',
@@ -258,13 +259,13 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 6. Bob cannot repay or delete Alice's loan (404)
   const bobRepayRes = await fetch(`${baseUrl}/api/loans/${overdueLent.id}/repay`, {
     method: 'PATCH',
-    headers: { Cookie: bob.cookie },
+    headers: { Cookie: bob.cookie, 'X-CSRF-Token': bob.csrfToken },
   });
   assert.equal(bobRepayRes.status, 404);
 
   const bobDeleteRes = await fetch(`${baseUrl}/api/loans/${overdueLent.id}`, {
     method: 'DELETE',
-    headers: { Cookie: bob.cookie },
+    headers: { Cookie: bob.cookie, 'X-CSRF-Token': bob.csrfToken },
   });
   assert.equal(bobDeleteRes.status, 404);
 
@@ -288,7 +289,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 8. Alice repays the overdue loan -> status becomes 'repaid' (not 'overdue') and moves after pending loans
   const repayOverdueRes = await fetch(`${baseUrl}/api/loans/${overdueLent.id}/repay`, {
     method: 'PATCH',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(repayOverdueRes.status, 200);
   const { loan: repaidLoan } = await repayOverdueRes.json();
@@ -300,33 +301,33 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // 9. Re-repaying the already repaid loan returns 409
   const doubleRepayRes = await fetch(`${baseUrl}/api/loans/${overdueLent.id}/repay`, {
     method: 'PATCH',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(doubleRepayRes.status, 409);
 
   // 10. Invalid / non-existent IDs on repay & delete
   const badIdRepay = await fetch(`${baseUrl}/api/loans/not-a-number/repay`, {
     method: 'PATCH',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(badIdRepay.status, 400);
 
   const missingRepay = await fetch(`${baseUrl}/api/loans/999999/repay`, {
     method: 'PATCH',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(missingRepay.status, 404);
 
   const badIdDelete = await fetch(`${baseUrl}/api/loans/0`, {
     method: 'DELETE',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(badIdDelete.status, 400);
 
   // 11. Alice deletes one pending loan
   const deleteRes = await fetch(`${baseUrl}/api/loans/${futureLent1.id}`, {
     method: 'DELETE',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(deleteRes.status, 200);
   assert.deepEqual(await deleteRes.json(), { deleted: true });
@@ -334,7 +335,7 @@ test('loans lifecycle: lent/borrowed, dynamic overdue status, ordering, repay, d
   // Deleting again returns 404
   const deleteAgainRes = await fetch(`${baseUrl}/api/loans/${futureLent1.id}`, {
     method: 'DELETE',
-    headers: { Cookie: alice.cookie },
+    headers: { Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
   });
   assert.equal(deleteAgainRes.status, 404);
 

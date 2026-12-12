@@ -29,6 +29,8 @@ test.after(async () => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
+const csrfByCookie = new Map();
+
 async function registerUser(name, email) {
   const res = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
@@ -39,15 +41,21 @@ async function registerUser(name, email) {
   const body = await res.json();
   const setCookie = res.headers.get('set-cookie');
   assert.ok(setCookie);
+  const cookie = setCookie.split(';')[0];
+  if (body.csrfToken) csrfByCookie.set(cookie, body.csrfToken);
   return {
     user: body.user,
-    cookie: setCookie.split(';')[0],
+    cookie,
   };
 }
 
 async function apiJson(pathname, { method = 'GET', cookie, body } = {}) {
   const headers = {};
-  if (cookie) headers.Cookie = cookie;
+  if (cookie) {
+    headers.Cookie = cookie;
+    const csrf = csrfByCookie.get(cookie);
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+  }
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const res = await fetch(`${baseUrl}${pathname}`, {

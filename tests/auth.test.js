@@ -96,11 +96,34 @@ test('auth register, me, login, logout, and expired session lifecycle', async ()
   assert.equal(meRes.status, 200);
   const meBody = await meRes.json();
   assert.equal(meBody.user.email, 'zunait@example.com');
+  assert.equal(meBody.user.currency, 'USD');
+
+  // 5b. Currency preference update persists and rejects invalid codes
+  const badCurRes = await fetch(`${baseUrl}/api/auth/currency`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: regCookie, 'X-CSRF-Token': regBody.csrfToken },
+    body: JSON.stringify({ currency: 'INVALID' }),
+  });
+  assert.equal(badCurRes.status, 400);
+
+  const bdtRes = await fetch(`${baseUrl}/api/auth/currency`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: regCookie, 'X-CSRF-Token': regBody.csrfToken },
+    body: JSON.stringify({ currency: 'bdt' }),
+  });
+  assert.equal(bdtRes.status, 200);
+  const bdtBody = await bdtRes.json();
+  assert.equal(bdtBody.user.currency, 'BDT');
+
+  const meAfterCur = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: regCookie },
+  });
+  assert.equal((await meAfterCur.json()).user.currency, 'BDT');
 
   // 6. Logout invalidates the session
   const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
     method: 'POST',
-    headers: { Cookie: regCookie },
+    headers: { Cookie: regCookie, 'X-CSRF-Token': regBody.csrfToken },
   });
   assert.equal(logoutRes.status, 200);
 

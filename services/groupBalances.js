@@ -1,28 +1,9 @@
 /**
- * Computes per-member group balances from confirmed shared expenses and
+ * Computes per-member group balances from active confirmed shared expenses and
  * immutable settlement ledger rows.
  *
- * Net balance formula per GEMINI.md:
- *   net = (confirmed_paid) - (confirmed_owed) + (settlements_paid) - (settlements_received)
- *
- * Positive netCents = member is owed money.
- * Negative netCents = member owes money.
- *
- * @param {import('node:sqlite').DatabaseSync} db
- * @param {number} groupId
- * @returns {{
- *   balances: Array<{
- *     userId: number,
- *     name: string,
- *     email: string,
- *     paidCents: number,
- *     owedCents: number,
- *     settlementsPaidCents: number,
- *     settlementsReceivedCents: number,
- *     netCents: number
- *   }>,
- *   netMap: Record<number, number>
- * }}
+ * Includes historical departed members (left_at IS NOT NULL) so group balances
+ * remain balanced without breaking audit history.
  */
 function computeGroupBalances(db, groupId) {
   const members = db
@@ -39,7 +20,7 @@ function computeGroupBalances(db, groupId) {
     .prepare(
       `SELECT paid_by AS userId, COALESCE(SUM(total_cents), 0) AS total
        FROM shared_expenses
-       WHERE group_id = ? AND status = 'confirmed'
+       WHERE group_id = ? AND status = 'confirmed' AND voided_at IS NULL
        GROUP BY paid_by`
     )
     .all(groupId);
@@ -49,7 +30,7 @@ function computeGroupBalances(db, groupId) {
       `SELECT ses.user_id AS userId, COALESCE(SUM(ses.share_cents), 0) AS total
        FROM shared_expense_splits ses
        JOIN shared_expenses se ON se.id = ses.expense_id
-       WHERE se.group_id = ? AND se.status = 'confirmed'
+       WHERE se.group_id = ? AND se.status = 'confirmed' AND se.voided_at IS NULL
        GROUP BY ses.user_id`
     )
     .all(groupId);

@@ -112,14 +112,18 @@
     return 'badge badge-pending';
   }
 
-  function formatStatusLabel(status) {
-    if (status === 'confirmed') return 'Confirmed';
-    if (status === 'rejected') return 'Rejected';
-    return 'Pending';
+  function formatStatusLabel(status, { isBillBadge = false } = {}) {
+    if (status === 'confirmed') return isBillBadge ? 'Approved' : 'Approved';
+    if (status === 'rejected') return 'Disputed';
+    return isBillBadge ? 'Needs approval' : 'Waiting';
   }
 
   function makeStatusTag(status) {
-    return h('span', { className: getExpenseBadgeClass(status) }, formatStatusLabel(status));
+    return h(
+      'span',
+      { className: getExpenseBadgeClass(status) },
+      formatStatusLabel(status, { isBillBadge: true })
+    );
   }
 
   async function copyText(text) {
@@ -326,7 +330,8 @@
     codeInput.focus();
   }
 
-  function openSplitExpenseDialog(group, members, containerEl, ctx) {
+  function openSplitExpenseDialog(group, members, containerEl, ctx, options = {}) {
+    const adjustmentFor = options && options.adjustmentFor ? options.adjustmentFor : null;
     const { formatCents, getTodayDate } = window.LedgerUtils;
     const errorBox = h('div', {
       className: 'alert alert-error hidden',
@@ -337,6 +342,7 @@
       id: 'split-description',
       name: 'description',
       type: 'text',
+      value: adjustmentFor ? `Adjustment: ${adjustmentFor.description}`.slice(0, 120) : '',
       placeholder: 'e.g. December Internet Bill',
       attrs: { required: true, maxlength: 120 },
     });
@@ -575,7 +581,7 @@
 
       const diff = totalCents - assignedSum;
       if (diff === 0) {
-        customRemainingBanner.textContent = '$0.00 left to assign';
+        customRemainingBanner.textContent = `${formatCents(0)} left to assign`;
         customRemainingBanner.style.backgroundColor = 'var(--positive-bg)';
         customRemainingBanner.style.color = 'var(--on-positive-bg)';
       } else if (diff > 0) {
@@ -621,7 +627,7 @@
     const submitBtn = h(
       'button',
       { className: 'btn btn-primary', type: 'submit' },
-      'Save Shared Expense'
+      'Save & Request Approval'
     );
     const cancelBtn = h(
       'button',
@@ -651,7 +657,7 @@
 
             const totalCents = parseAmountInput(totalInput.value, false);
             if (totalCents === null) {
-              setInlineError(errorBox, 'Enter a valid total amount greater than $0.00.');
+              setInlineError(errorBox, `Enter a valid total amount greater than ${formatCents(0)}.`);
               totalInput.focus();
               return;
             }
@@ -675,6 +681,7 @@
               split_type: splitType,
               expense_date: expenseDate,
               paid_by: paidBy,
+              ...(adjustmentFor ? { adjustment_for_id: adjustmentFor.id } : {}),
             };
 
             if (splitType === 'equal') {
@@ -695,7 +702,7 @@
                 if (shareCents === null) {
                   setInlineError(
                     errorBox,
-                    `Enter a valid amount for ${r.member.name} (or leave blank for $0.00).`
+                    `Enter a valid amount for ${r.member.name} (or leave blank for ${formatCents(0)}).`
                   );
                   r.amountInput.focus();
                   return;
@@ -721,9 +728,9 @@
               window.LedgerUtils.announce('Shared expense added', 'success');
               await triggerRefresh(containerEl, ctx);
             } catch (err) {
-              setInlineError(errorBox, err.message || 'Could not save shared expense.');
+              setInlineError(errorBox, err.message || 'Could not save shared bill.');
               submitBtn.disabled = false;
-              submitBtn.textContent = 'Save Shared Expense';
+              submitBtn.textContent = 'Save & Request Approval';
             }
           },
         },
@@ -747,7 +754,11 @@
         h(
           'div',
           { className: 'field' },
-          h('label', { attrs: { for: 'split-total' } }, 'Total Amount ($)'),
+          h(
+            'label',
+            { attrs: { for: 'split-total' } },
+            `Total Amount (${window.LedgerUtils.getCurrencySymbol()})`
+          ),
           totalInput
         ),
         h(
@@ -787,7 +798,10 @@
       )
     );
 
-    window.LedgerUtils.openDialog(`Split Expense — ${group.name}`, form);
+    window.LedgerUtils.openDialog(
+      adjustmentFor ? `Adjustment Bill — ${group.name}` : `Add & Split Bill — ${group.name}`,
+      form
+    );
     descInput.focus();
   }
 
@@ -833,9 +847,9 @@
               },
             },
           },
-          ...groups.map((g) =>
-            h('option', { value: String(g.id) }, `${g.name} (${g.memberCount} members)`)
-          )
+            ...groups.map((g) =>
+              h('option', { value: String(g.id) }, `${g.name} (${g.memberCount} ${g.memberCount === 1 ? 'member' : 'members'})`)
+            )
         )
       );
       select.value = String(selectedGroupId);
@@ -915,7 +929,76 @@
     );
   }
 
-  function renderGroupSummaryCard(group, members, balances, ctx) {
+  function openAddMemberDialog(group, containerEl, ctx) {
+    const { announce, closeDialog } = window.LedgerUtils;
+    const errorBox = h('div', {
+      className: 'alert alert-error hidden',
+      attrs: { role: 'alert' },
+    });
+    const emailInput = h('input', {
+      id: 'add-member-email',
+      name: 'email',
+      type: 'email',
+      placeholder: 'friend@university.edu',
+      attrs: { required: true, inputmode: 'email' },
+    });
+    const submitBtn = h('button', { className: 'btn btn-primary', type: 'submit' }, 'Add Friend');
+    const cancelBtn = h(
+      'button',
+      { className: 'btn btn-secondary', type: 'button', on: { click: () => closeDialog() } },
+      'Cancel'
+    );
+
+    const form = h(
+      'form',
+      {
+        className: 'form-stack',
+        on: {
+          submit: async (event) => {
+            event.preventDefault();
+            setInlineError(errorBox, '');
+            const email = emailInput.value.trim();
+            if (!email) {
+              setInlineError(errorBox, "Please enter your friend's email.");
+              emailInput.focus();
+              return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Adding...';
+            try {
+              const res = await window.LedgerApi.addGroupMemberByEmail(group.id, email);
+              closeDialog();
+              announce(`Added ${res.member?.name || email} to ${group.name}`, 'success');
+              await triggerRefresh(containerEl, ctx);
+            } catch (err) {
+              setInlineError(errorBox, err.message || 'Could not add friend.');
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Add Friend';
+            }
+          },
+        },
+      },
+      errorBox,
+      h(
+        'div',
+        { className: 'field' },
+        h('label', { attrs: { for: 'add-member-email' } }, 'Registered Account Email'),
+        emailInput,
+        h('span', { className: 'field-hint' }, `Or share invite code ${group.invite_code}.`)
+      ),
+      h(
+        'div',
+        { style: { display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' } },
+        cancelBtn,
+        submitBtn
+      )
+    );
+
+    window.LedgerUtils.openDialog(`Add Member — ${group.name}`, form);
+    emailInput.focus();
+  }
+
+  function renderGroupSummaryCard(group, members, balances, containerEl, ctx) {
     const { formatSignedCents, announce } = window.LedgerUtils;
     const balanceByUser = new Map((balances || []).map((b) => [b.userId, b.netCents]));
 
@@ -940,9 +1023,88 @@
       makeIcon('content_copy')
     );
 
+    const isOwner = group.my_role === 'owner' || group.created_by === ctx?.user?.id;
+    const rotateBtn = isOwner
+      ? h(
+          'button',
+          {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            on: {
+              click: async () => {
+                rotateBtn.disabled = true;
+                try {
+                  const res = await window.LedgerApi.rotateInviteCode(group.id);
+                  announce(`New invite code: ${res.invite_code}`, 'success');
+                  await triggerRefresh(containerEl, ctx);
+                } catch (err) {
+                  announce(err.message || 'Could not rotate code.', 'error');
+                  rotateBtn.disabled = false;
+                }
+              },
+            },
+          },
+          'Rotate Code'
+        )
+      : null;
+
     const memberRows = members.map((member) => {
       const net = balanceByUser.get(member.id) ?? 0;
       const isSelf = member.id === ctx?.user?.id;
+      const memberIsOwner = member.role === 'owner' || member.id === group.created_by;
+
+      const ownerControls = [];
+      if (isOwner && !isSelf) {
+        const makeOwnerBtn = h(
+          'button',
+          {
+            type: 'button',
+            className: 'chip-btn',
+            on: {
+              click: async () => {
+                makeOwnerBtn.disabled = true;
+                try {
+                  await window.LedgerApi.transferGroupOwnership(group.id, member.id);
+                  announce(`Transferred ownership to ${member.name}`, 'success');
+                  await triggerRefresh(containerEl, ctx);
+                } catch (err) {
+                  announce(err.message || 'Could not transfer ownership.', 'error');
+                  makeOwnerBtn.disabled = false;
+                }
+              },
+            },
+          },
+          'Make Owner'
+        );
+        ownerControls.push(makeOwnerBtn);
+
+        if (net === 0) {
+          const removeBtn = h(
+            'button',
+            {
+              type: 'button',
+              className: 'chip-btn',
+              style: { color: 'var(--negative)' },
+              on: {
+                click: async () => {
+                  removeBtn.disabled = true;
+                  try {
+                    await window.LedgerApi.removeGroupMember(group.id, member.id);
+                    announce(`Removed ${member.name}`, 'info');
+                    await triggerRefresh(containerEl, ctx);
+                  } catch (err) {
+                    announce(err.message || 'Could not remove member.', 'error');
+                    removeBtn.disabled = false;
+                  }
+                },
+              },
+            },
+            'Remove'
+          );
+          ownerControls.push(removeBtn);
+        }
+      }
+
       return h(
         'div',
         {
@@ -950,10 +1112,18 @@
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
             padding: '10px 0',
           },
         },
-        h('span', { style: { fontWeight: isSelf ? '600' : '400' } }, isSelf ? `${member.name} (You)` : member.name),
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          h('span', { style: { fontWeight: isSelf ? '600' : '400' } }, isSelf ? `${member.name} (You)` : member.name),
+          memberIsOwner ? h('span', { className: 'badge badge-neutral', style: { fontSize: '0.6875rem' } }, 'Owner') : null,
+          ...ownerControls
+        ),
         h(
           'span',
           {
@@ -965,12 +1135,48 @@
       );
     });
 
+    const addMemberBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'btn btn-soft btn-sm',
+        on: { click: () => openAddMemberDialog(group, containerEl, ctx) },
+      },
+      '+ Add Friend'
+    );
+
+    const leaveBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'btn btn-danger-ghost btn-sm',
+        on: {
+          click: async () => {
+            leaveBtn.disabled = true;
+            leaveBtn.textContent = 'Leaving...';
+            try {
+              await window.LedgerApi.leaveGroup(group.id);
+              if (ctx && ctx.state) ctx.state.selectedGroupId = null;
+              announce(`Left "${group.name}"`, 'info');
+              await triggerRefresh(containerEl, ctx);
+            } catch (err) {
+              announce(err.message || 'Could not leave group.', 'error');
+              leaveBtn.disabled = false;
+              leaveBtn.textContent = 'Leave Group';
+            }
+          },
+        },
+      },
+      'Leave Group'
+    );
+
     return h(
       'article',
       {
-        className: 'card',
+        className: 'card card-textured',
         style: { display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' },
       },
+      window.LedgerUtils.waveOverlay('rgba(49, 46, 129, 0.045)'),
       h(
         'header',
         {
@@ -994,12 +1200,20 @@
         ),
         copyBtn
       ),
-      h('div', { className: 'ledger-divide' }, ...memberRows)
+      h('div', { className: 'ledger-divide' }, ...memberRows),
+      h(
+        'div',
+        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto', paddingTop: '6px' } },
+        addMemberBtn,
+        rotateBtn,
+        leaveBtn
+      )
     );
   }
 
   function renderWhoPaysWhomCard(groupId, simplifiedTransfers, history, containerEl, ctx) {
     const { formatCents, announce } = window.LedgerUtils;
+    const myId = ctx?.user?.id;
 
     const transfersBody =
       simplifiedTransfers.length === 0
@@ -1013,17 +1227,19 @@
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
             ...simplifiedTransfers.map((transfer) => {
+              const fromLabel = transfer.fromUserId === myId ? `${transfer.fromName} (You)` : transfer.fromName;
+              const toLabel = transfer.toUserId === myId ? `${transfer.toName} (You)` : transfer.toName;
               const settleBtn = h(
                 'button',
                 {
                   type: 'button',
-                  className: 'btn btn-soft btn-sm',
+                  className: 'btn btn-primary btn-sm',
                 },
-                'Mark Settled'
+                'Mark Paid'
               );
               settleBtn.addEventListener('click', async () => {
                 settleBtn.disabled = true;
-                settleBtn.textContent = 'Settling...';
+                settleBtn.textContent = 'Recording...';
                 try {
                   await window.LedgerApi.createSettlement({
                     group_id: groupId,
@@ -1033,14 +1249,14 @@
                     note: 'Settled via LedgerHub',
                   });
                   announce(
-                    `Settled ${transfer.fromName} to ${transfer.toName} (${formatCents(transfer.amountCents)})`,
+                    `Marked paid: ${transfer.fromName} to ${transfer.toName} (${formatCents(transfer.amountCents)})`,
                     'success'
                   );
                   await triggerRefresh(containerEl, ctx);
                 } catch (err) {
-                  announce(err.message || 'Failed to record settlement.', 'error');
+                  announce(err.message || 'Failed to record payment.', 'error');
                   settleBtn.disabled = false;
-                  settleBtn.textContent = 'Mark Settled';
+                  settleBtn.textContent = 'Mark Paid';
                 }
               });
 
@@ -1060,14 +1276,15 @@
                     style: {
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
+                      gap: '6px',
                       flexWrap: 'wrap',
                       minWidth: '0',
                       fontWeight: '600',
                     },
                   },
-                  h('span', {}, transfer.fromName),
-                  makeIcon('arrow_forward'),
+                  h('span', {}, fromLabel),
+                  h('span', { className: 'muted', style: { fontWeight: '400' } }, 'pays'),
+                  h('span', {}, toLabel),
                   h(
                     'span',
                     {
@@ -1076,12 +1293,11 @@
                         fontFamily: 'var(--font-headline)',
                         color: 'var(--accent-primary)',
                         fontWeight: '700',
+                        marginLeft: '4px',
                       },
                     },
                     formatCents(transfer.amountCents)
-                  ),
-                  makeIcon('arrow_forward'),
-                  h('span', {}, transfer.toName)
+                  )
                 ),
                 settleBtn
               );
@@ -1147,7 +1363,8 @@
     return h(
       'article',
       {
-        className: 'card',
+        id: 'who-pays-whom-card',
+        className: 'card card-textured',
         style: {
           display: 'flex',
           flexDirection: 'column',
@@ -1156,6 +1373,7 @@
           height: '100%',
         },
       },
+      window.LedgerUtils.waveOverlay('rgba(11, 79, 70, 0.05)'),
       h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
@@ -1166,7 +1384,7 @@
           h(
             'p',
             { className: 'muted', style: { margin: '2px 0 0 0', fontSize: '0.75rem' } },
-            'Simplified minimum transfers across confirmed expenses'
+            'Calculated automatically from approved bills. Click Mark Paid after money is sent.'
           )
         ),
         transfersBody
@@ -1175,16 +1393,18 @@
     );
   }
 
-  function renderExpenseRow(groupId, expense, containerEl, ctx) {
+  function renderExpenseRow(groupId, expense, group, containerEl, ctx, members = []) {
     const { formatCents, announce } = window.LedgerUtils;
     const mySplit = (expense.splits || []).find((s) => s.user_id === ctx?.user?.id);
-    const payerLabel = expense.paid_by === ctx?.user?.id ? 'You' : expense.paid_by_name;
+    const payerBase = expense.paid_by === ctx?.user?.id ? 'You' : expense.paid_by_name;
+    const payerLabel = expense.paid_by_former ? `${payerBase} (Former member)` : payerBase;
     const dateLabel = formatShortDate(expense.expense_date, true);
     const splitKind = expense.split_type === 'custom' ? 'Custom split' : 'Equal split';
 
     const shareChips = (expense.splits || []).map((split) => {
       const isSelf = split.user_id === ctx?.user?.id;
-      const nameLabel = isSelf ? `${split.name} (You)` : split.name;
+      const baseName = isSelf ? `${split.name} (You)` : split.name;
+      const nameLabel = split.is_former_member ? `${baseName} (Former member)` : baseName;
       const statusClass =
         split.confirm_status === 'confirmed'
           ? 'text-positive'
@@ -1206,58 +1426,147 @@
 
     let actionRow = null;
     if (mySplit) {
-      const confirmBtn = h(
-        'button',
-        {
-          type: 'button',
-          className:
-            mySplit.confirm_status === 'confirmed'
-              ? 'btn btn-secondary btn-sm'
-              : 'btn btn-primary btn-sm',
-          disabled: mySplit.confirm_status === 'confirmed',
-        },
-        mySplit.confirm_status === 'confirmed' ? 'Confirmed' : 'Confirm'
-      );
-      const rejectBtn = h(
-        'button',
-        {
-          type: 'button',
-          className: 'btn btn-secondary btn-sm',
-          disabled: mySplit.confirm_status === 'rejected',
-          style:
-            mySplit.confirm_status === 'rejected'
-              ? {}
-              : { color: 'var(--negative)' },
-        },
-        mySplit.confirm_status === 'rejected' ? 'Rejected' : 'Reject'
-      );
+      const pendingCount = (expense.splits || []).filter((s) => s.confirm_status === 'pending').length;
 
-      async function handleConfirm(status) {
-        confirmBtn.disabled = true;
-        rejectBtn.disabled = true;
+      async function handleConfirm(status, buttonsToDisable) {
+        buttonsToDisable.forEach((b) => {
+          b.disabled = true;
+        });
         try {
           await window.LedgerApi.confirmSharedExpense(groupId, expense.id, status);
           announce(
-            status === 'confirmed' ? 'Expense confirmed' : 'Expense rejected',
+            status === 'confirmed' ? 'Share approved' : 'Bill disputed',
             status === 'confirmed' ? 'success' : 'info'
           );
           await triggerRefresh(containerEl, ctx);
         } catch (err) {
-          announce(err.message || 'Could not update confirmation.', 'error');
-          confirmBtn.disabled = mySplit.confirm_status === 'confirmed';
-          rejectBtn.disabled = mySplit.confirm_status === 'rejected';
+          announce(err.message || 'Could not update approval.', 'error');
+          await triggerRefresh(containerEl, ctx);
         }
       }
 
-      confirmBtn.addEventListener('click', () => handleConfirm('confirmed'));
-      rejectBtn.addEventListener('click', () => handleConfirm('rejected'));
+      if (expense.status === 'confirmed') {
+        const settleLink = h(
+          'button',
+          {
+            type: 'button',
+            className: 'btn btn-soft btn-sm',
+            on: {
+              click: () => {
+                document.getElementById('who-pays-whom-card')?.scrollIntoView({ behavior: 'smooth' });
+              },
+            },
+          },
+          'View Who Pays Whom'
+        );
 
-      actionRow = h(
-        'div',
-        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        confirmBtn,
-        rejectBtn
-      );
+        let thirdBtn;
+        if (expense.is_locked) {
+          thirdBtn = h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-secondary btn-sm',
+              on: {
+                click: () => openSplitExpenseDialog(group, members, containerEl, ctx, { adjustmentFor: expense }),
+              },
+            },
+            '+ Adjustment'
+          );
+        } else {
+          const disputeBtn = h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-ghost btn-sm',
+              style: { color: 'var(--negative)' },
+            },
+            'Dispute'
+          );
+          disputeBtn.addEventListener('click', () => handleConfirm('rejected', [settleLink, disputeBtn]));
+          thirdBtn = disputeBtn;
+        }
+
+        actionRow = h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          h(
+            'span',
+            { className: 'text-positive', style: { fontSize: '0.75rem', fontWeight: '600' } },
+            expense.is_locked ? 'Settled & locked' : 'Included in group balance'
+          ),
+          settleLink,
+          thirdBtn
+        );
+      } else {
+        const approveBtn = h(
+          'button',
+          {
+            type: 'button',
+            className: 'btn btn-primary btn-sm',
+            disabled: mySplit.confirm_status === 'confirmed',
+          },
+          mySplit.confirm_status === 'confirmed' ? 'You Approved' : 'Approve My Share'
+        );
+        const disputeBtn = h(
+          'button',
+          {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            disabled: mySplit.confirm_status === 'rejected',
+            style: mySplit.confirm_status === 'rejected' ? {} : { color: 'var(--negative)' },
+          },
+          mySplit.confirm_status === 'rejected' ? 'Disputed' : 'Dispute'
+        );
+
+        approveBtn.addEventListener('click', () => handleConfirm('confirmed', [approveBtn, disputeBtn]));
+        disputeBtn.addEventListener('click', () => handleConfirm('rejected', [approveBtn, disputeBtn]));
+
+        const statusHint =
+          mySplit.confirm_status === 'confirmed' && pendingCount > 0
+            ? h(
+                'span',
+                { className: 'muted', style: { fontSize: '0.75rem' } },
+                `Waiting for ${pendingCount} ${pendingCount === 1 ? 'member' : 'members'}`
+              )
+            : null;
+
+        const canDeleteBill =
+          expense.status !== 'confirmed' &&
+          (expense.paid_by === ctx?.user?.id || group?.created_by === ctx?.user?.id);
+        const delBillBtn = canDeleteBill
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'btn btn-danger-ghost btn-sm',
+                on: {
+                  click: async () => {
+                    delBillBtn.disabled = true;
+                    try {
+                      await window.LedgerApi.deleteSharedExpense(groupId, expense.id);
+                      announce('Shared bill deleted.', 'info');
+                      await triggerRefresh(containerEl, ctx);
+                    } catch (err) {
+                      announce(err.message || 'Could not delete bill.', 'error');
+                      delBillBtn.disabled = false;
+                    }
+                  },
+                },
+              },
+              'Delete'
+            )
+          : null;
+
+        actionRow = h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          statusHint,
+          approveBtn,
+          disputeBtn,
+          delBillBtn
+        );
+      }
     }
 
     return h(
@@ -1281,7 +1590,9 @@
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
             h('h4', { style: { margin: '0', fontSize: '1rem', fontWeight: '600' } }, expense.description),
-            makeStatusTag(expense.status)
+            makeStatusTag(expense.status),
+            expense.is_locked ? h('span', { className: 'badge badge-neutral', style: { fontSize: '0.6875rem' } }, 'Locked') : null,
+            expense.adjustment_for_id ? h('span', { className: 'badge badge-pending', style: { fontSize: '0.6875rem' } }, 'Adjustment') : null
           ),
           h(
             'p',
@@ -1320,28 +1631,69 @@
   }
 
   function renderSharedExpensesSection(group, members, expenses, containerEl, ctx) {
+    const myPendingCount = expenses.filter(
+      (exp) =>
+        exp.status !== 'rejected' &&
+        (exp.splits || []).some((s) => s.user_id === ctx?.user?.id && s.confirm_status === 'pending')
+    ).length;
+
+    const approveAllBtn =
+      myPendingCount > 0
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-soft btn-sm',
+              on: {
+                click: async () => {
+                  approveAllBtn.disabled = true;
+                  approveAllBtn.textContent = 'Approving...';
+                  try {
+                    const res = await window.LedgerApi.approveAllGroupExpenses(group.id);
+                    window.LedgerUtils.announce(
+                      `Approved ${res.approvedCount || myPendingCount} pending splits`,
+                      'success'
+                    );
+                    await triggerRefresh(containerEl, ctx);
+                  } catch (err) {
+                    window.LedgerUtils.announce(err.message || 'Could not approve bills.', 'error');
+                    approveAllBtn.disabled = false;
+                    approveAllBtn.textContent = `Approve All (${myPendingCount})`;
+                  }
+                },
+              },
+            },
+            `Approve All (${myPendingCount})`
+          )
+        : null;
+
     const header = h(
       'header',
       { className: 'kpi-head', style: { flexWrap: 'wrap' } },
       h(
         'div',
         {},
-        h('h3', { className: 'section-title' }, 'Shared Expenses'),
+        h('h3', { className: 'section-title' }, 'Shared Bills'),
         h(
           'p',
           { className: 'muted', style: { margin: '2px 0 0 0', fontSize: '0.75rem' } },
-          'Members confirm expenses before they enter group balances.'
+          '1. Add a bill & pick split · 2. Each member approves · 3. Pay & Mark Paid above.'
         )
       ),
       h(
-        'button',
-        {
-          type: 'button',
-          className: 'btn btn-primary',
-          on: { click: () => openSplitExpenseDialog(group, members, containerEl, ctx) },
-        },
-        makeIcon('add'),
-        h('span', {}, 'Split Expense')
+        'div',
+        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        approveAllBtn,
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'btn btn-primary',
+            on: { click: () => openSplitExpenseDialog(group, members, containerEl, ctx) },
+          },
+          makeIcon('add'),
+          h('span', {}, 'Add Shared Bill')
+        )
       )
     );
 
@@ -1353,7 +1705,7 @@
             h(
               'p',
               { className: 'muted', style: { margin: '0 0 14px 0' } },
-              'No shared expenses in this group yet.'
+              'No shared bills in this group yet.'
             ),
             h(
               'button',
@@ -1363,23 +1715,24 @@
                 on: { click: () => openSplitExpenseDialog(group, members, containerEl, ctx) },
               },
               makeIcon('add'),
-              h('span', {}, 'Split Expense')
+              h('span', {}, 'Add Shared Bill')
             )
           )
         : h(
             'div',
             { className: 'ledger-divide' },
             ...expenses.map((expense) =>
-              renderExpenseRow(group.id, expense, containerEl, ctx)
+              renderExpenseRow(group.id, expense, group, containerEl, ctx, members)
             )
           );
 
     return h(
       'section',
       {
-        className: 'card',
+        className: 'card card-textured',
         style: { display: 'flex', flexDirection: 'column', gap: '12px' },
       },
+      window.LedgerUtils.waveOverlay('rgba(13, 148, 136, 0.04)'),
       header,
       body
     );
@@ -1387,9 +1740,11 @@
 
   async function render(containerEl, ctx) {
     if (!containerEl) return;
-    containerEl.replaceChildren(
-      h('div', { className: 'card muted' }, 'Loading groups...')
-    );
+    if (containerEl.childElementCount === 0) {
+      containerEl.replaceChildren(
+        h('div', { className: 'card muted' }, 'Loading groups...')
+      );
+    }
 
     try {
       const { groups = [] } = await window.LedgerApi.getGroups();
@@ -1420,16 +1775,17 @@
       const topRow = h(
         'div',
         { className: 'grid-2' },
-        renderGroupSummaryCard(
-          detail.group,
-          detail.members || [],
-          settlements.balances || [],
-          ctx
-        ),
         renderWhoPaysWhomCard(
           selectedGroupId,
           settlements.simplifiedTransfers || [],
           settlements.history || [],
+          containerEl,
+          ctx
+        ),
+        renderGroupSummaryCard(
+          detail.group,
+          detail.members || [],
+          settlements.balances || [],
           containerEl,
           ctx
         )

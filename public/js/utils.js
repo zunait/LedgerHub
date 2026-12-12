@@ -3,12 +3,84 @@
  * Strictly avoids innerHTML to keep all rendering XSS-safe.
  */
 (function () {
-  const currencyFormatter = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  const CURRENCY_STORAGE_KEY = 'ledgerhub_currency';
+  const CURRENCIES = [
+    { code: 'USD', symbol: '$', label: 'US Dollar', locale: 'en-US' },
+    { code: 'BDT', symbol: '৳', label: 'Bangladeshi Taka', locale: 'en-US' },
+    { code: 'EUR', symbol: '€', label: 'Euro', locale: 'en-IE' },
+    { code: 'GBP', symbol: '£', label: 'British Pound', locale: 'en-GB' },
+    { code: 'INR', symbol: '₹', label: 'Indian Rupee', locale: 'en-IN' },
+    { code: 'PKR', symbol: 'Rs', label: 'Pakistani Rupee', locale: 'en-PK' },
+    { code: 'CAD', symbol: 'CA$', label: 'Canadian Dollar', locale: 'en-CA' },
+    { code: 'AUD', symbol: 'A$', label: 'Australian Dollar', locale: 'en-AU' },
+    { code: 'SGD', symbol: 'S$', label: 'Singapore Dollar', locale: 'en-SG' },
+    { code: 'MYR', symbol: 'RM', label: 'Malaysian Ringgit', locale: 'en-MY' },
+    { code: 'AED', symbol: 'AED', label: 'UAE Dirham', locale: 'en-AE' },
+    { code: 'SAR', symbol: 'SAR', label: 'Saudi Riyal', locale: 'en-SA' },
+  ];
+
+  const CURRENCY_MAP = new Map(CURRENCIES.map((c) => [c.code, c]));
+
+  function readStoredCurrency() {
+    try {
+      const saved = window.localStorage.getItem(CURRENCY_STORAGE_KEY);
+      if (saved && CURRENCY_MAP.has(saved.toUpperCase())) {
+        return saved.toUpperCase();
+      }
+    } catch {
+      // Ignore storage restrictions.
+    }
+    return 'USD';
+  }
+
+  let activeCurrencyCode = readStoredCurrency();
+
+  function buildFormatter(meta) {
+    try {
+      return new Intl.NumberFormat(meta.locale, {
+        style: 'currency',
+        currency: meta.code,
+        currencyDisplay: 'narrowSymbol',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    } catch {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: meta.code,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+  }
+
+  let currencyFormatter = buildFormatter(CURRENCY_MAP.get(activeCurrencyCode));
+
+  function getSupportedCurrencies() {
+    return CURRENCIES.map((c) => ({ ...c }));
+  }
+
+  function getCurrency() {
+    return activeCurrencyCode;
+  }
+
+  function getCurrencySymbol(code = activeCurrencyCode) {
+    const meta = CURRENCY_MAP.get(String(code || '').toUpperCase());
+    return meta ? meta.symbol : '$';
+  }
+
+  function setCurrency(code) {
+    const upper = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    const meta = CURRENCY_MAP.get(upper) || CURRENCY_MAP.get('USD');
+    activeCurrencyCode = meta.code;
+    currencyFormatter = buildFormatter(meta);
+    try {
+      window.localStorage.setItem(CURRENCY_STORAGE_KEY, meta.code);
+    } catch {
+      // Ignore storage restrictions.
+    }
+    return meta.code;
+  }
 
   const BOOLEAN_PROPS = new Set([
     'disabled',
@@ -30,10 +102,198 @@
 
   let dialogWired = false;
 
+  function formatOpticalCents(cents, { signed = false } = {}) {
+    const numeric = Number(cents);
+    const safe = Number.isFinite(numeric) ? Math.round(numeric) : 0;
+    const abs = Math.abs(safe);
+    const whole = Math.floor(abs / 100).toLocaleString('en-US');
+    const frac = String(abs % 100).padStart(2, '0');
+    const sign = safe < 0 ? '-' : signed && safe > 0 ? '+' : '';
+    const sym = getCurrencySymbol();
+
+    return el(
+      'span',
+      { className: 'tabular-nums' },
+      el('span', { className: 'amt-sym', textContent: `${sign}${sym}` }),
+      whole,
+      el('span', { className: 'amt-dec', textContent: `.${frac}` })
+    );
+  }
+
+  const CATEGORY_DEFS = {
+    'Food & Dining': {
+      sq: 'sq-mint',
+      tag: 't-mint',
+      wave: 'rgba(13, 148, 136, 0.05)',
+      color: '#0B4F46',
+      paths: [
+        'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2',
+        'M7 2v20',
+        'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7',
+      ],
+    },
+    'Coffee & Snacks': {
+      sq: 'sq-amber',
+      tag: 't-amber',
+      wave: 'rgba(180, 83, 9, 0.05)',
+      color: '#B45309',
+      paths: [
+        'M17 8h1a4 4 0 1 1 0 8h-1',
+        'M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z',
+        'M6 2v3',
+        'M10 2v3',
+        'M14 2v3',
+      ],
+    },
+    Groceries: {
+      sq: 'sq-mint',
+      tag: 't-mint',
+      wave: 'rgba(13, 148, 136, 0.05)',
+      color: '#0D9488',
+      paths: [
+        'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z',
+        'M3 6h18',
+        'M16 10a4 4 0 0 1-8 0',
+      ],
+    },
+    Transport: {
+      sq: 'sq-indigo',
+      tag: 't-indigo',
+      wave: 'rgba(49, 46, 129, 0.05)',
+      color: '#312E81',
+      paths: [
+        'M8 6v6',
+        'M15 6v6',
+        'M2 12h19.6',
+        'M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3',
+        'M7 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+        'M15 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+      ],
+    },
+    'Textbooks & Study': {
+      sq: 'sq-rose',
+      tag: 't-rose',
+      wave: 'rgba(190, 18, 60, 0.05)',
+      color: '#BE123C',
+      paths: [
+        'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z',
+        'M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z',
+      ],
+    },
+    'Rent & Utilities': {
+      sq: 'sq-indigo',
+      tag: 't-indigo',
+      wave: 'rgba(49, 46, 129, 0.05)',
+      color: '#4338CA',
+      paths: [
+        'M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+        'M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6',
+      ],
+    },
+    Entertainment: {
+      sq: 'sq-rose',
+      tag: 't-rose',
+      wave: 'rgba(190, 18, 60, 0.05)',
+      color: '#DB2777',
+      paths: [
+        'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z',
+        'M13 5v2',
+        'M13 11v2',
+        'M13 17v2',
+      ],
+    },
+    Health: {
+      sq: 'sq-mint',
+      tag: 't-mint',
+      wave: 'rgba(11, 79, 70, 0.05)',
+      color: '#059669',
+      paths: [
+        'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z',
+      ],
+    },
+    'Art & Art Supplies': {
+      sq: 'sq-amber',
+      tag: 't-amber',
+      wave: 'rgba(180, 83, 9, 0.05)',
+      color: '#D97706',
+      paths: [
+        'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8Z',
+        'M7.5 10.5h.01',
+        'M10.5 7.5h.01',
+        'M14.5 7.5h.01',
+        'M17.5 10.5h.01',
+      ],
+    },
+    Other: {
+      sq: 'sq-amber',
+      tag: 't-amber',
+      wave: 'rgba(180, 83, 9, 0.045)',
+      color: '#64748B',
+      paths: [
+        'M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z',
+        'M7 7h.01',
+      ],
+    },
+  };
+
+  function getCategoryMeta(category) {
+    if (category && CATEGORY_DEFS[category]) {
+      return CATEGORY_DEFS[category];
+    }
+    const lower = String(category || '').toLowerCase();
+    if (lower.includes('art')) return CATEGORY_DEFS['Art & Art Supplies'];
+    return CATEGORY_DEFS.Other;
+  }
+
+  function makeCategoryIcon(category, size = 19) {
+    const meta = getCategoryMeta(category);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of meta.paths) {
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function waveOverlay(fillColor = 'rgba(11, 79, 70, 0.05)') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 160 120');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('tile-wave');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M76 120C92 84 120 64 160 54v66H76ZM0 32C28 26 48 14 62 0H0v32Z');
+    path.setAttribute('fill', fillColor);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function updatePendingBadge(count) {
+    const num = Math.max(0, Number(count) || 0);
+    const bellBadge = document.getElementById('bell-count');
+    if (bellBadge) {
+      bellBadge.textContent = String(num);
+      bellBadge.classList.toggle('hidden', num === 0);
+    }
+    document.querySelectorAll('[data-view="groups"]').forEach((btn) => {
+      btn.classList.toggle('has-alert', num > 0);
+    });
+  }
+
   function formatCents(cents) {
     const numeric = Number(cents);
     if (!Number.isFinite(numeric)) {
-      return '$0.00';
+      return currencyFormatter.format(0);
     }
     const rounded = Math.round(numeric);
     const normalized = rounded === 0 ? 0 : rounded;
@@ -43,7 +303,7 @@
   function formatSignedCents(cents) {
     const numeric = Number(cents);
     if (!Number.isFinite(numeric)) {
-      return '$0.00';
+      return formatCents(0);
     }
     const rounded = Math.round(numeric);
     if (rounded > 0) {
@@ -52,7 +312,7 @@
     if (rounded < 0) {
       return `-${formatCents(Math.abs(rounded))}`;
     }
-    return '$0.00';
+    return formatCents(0);
   }
 
   function parseDollarsToCents(str, { allowZero = false } = {}) {
@@ -64,7 +324,13 @@
       return null;
     }
 
-    const stripped = raw.replace(/^\$\s*/, '').replace(/,/g, '').trim();
+    const stripped = raw
+      .replace(
+        /^(?:CA\$|A\$|S\$|[$৳€£₹]|RM|Rs\.?|USD|BDT|EUR|GBP|INR|PKR|CAD|AUD|SGD|MYR|AED|SAR)\s*/i,
+        ''
+      )
+      .replace(/,/g, '')
+      .trim();
     if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(stripped)) {
       return null;
     }
@@ -83,12 +349,46 @@
     return cents;
   }
 
+  let activeTimeZone = 'UTC';
+  try {
+    activeTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    activeTimeZone = 'UTC';
+  }
+
+  function setTimeZone(tz) {
+    if (typeof tz !== 'string' || !tz.trim()) return activeTimeZone;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz.trim() }).format(new Date());
+      activeTimeZone = tz.trim();
+    } catch {
+      // Keep current timezone if invalid
+    }
+    return activeTimeZone;
+  }
+
+  function getTimeZone() {
+    return activeTimeZone;
+  }
+
   function getTodayDate() {
-    return new Date().toISOString().slice(0, 10);
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: activeTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(new Date());
+      const map = {};
+      for (const p of parts) map[p.type] = p.value;
+      return `${map.year}-${map.month}-${map.day}`;
+    } catch {
+      return new Date().toISOString().slice(0, 10);
+    }
   }
 
   function getCurrentMonth() {
-    return new Date().toISOString().slice(0, 7);
+    return getTodayDate().slice(0, 7);
   }
 
   function isPlainObject(val) {
@@ -315,10 +615,21 @@
   window.LedgerUtils = {
     formatCents,
     formatSignedCents,
+    formatOpticalCents,
     parseDollarsToCents,
+    getCurrency,
+    setCurrency,
+    getCurrencySymbol,
+    getSupportedCurrencies,
+    setTimeZone,
+    getTimeZone,
     getTodayDate,
     getCurrentMonth,
     el,
+    getCategoryMeta,
+    makeCategoryIcon,
+    waveOverlay,
+    updatePendingBadge,
     announce,
     openDialog,
     closeDialog,

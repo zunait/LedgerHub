@@ -106,31 +106,34 @@
     return h('span', { className: 'badge badge-pending' }, 'Pending');
   }
 
-  function openLogLoanDialog(containerEl, ctx) {
+  function openLogLoanDialog(containerEl, ctx, existingLoan = null) {
     const { getTodayDate, closeDialog, announce } = window.LedgerUtils;
+    const isEdit = Boolean(existingLoan);
     const errorBox = h('div', {
       className: 'alert alert-error hidden',
       attrs: { role: 'alert' },
     });
 
+    const isInitiallyBorrowed = isEdit && existingLoan.direction === 'borrowed';
     const lentRadio = h('input', {
       type: 'radio',
       name: 'direction',
       value: 'lent',
-      checked: true,
+      checked: !isInitiallyBorrowed,
       style: { position: 'absolute', opacity: '0', pointerEvents: 'none' },
     });
     const borrowedRadio = h('input', {
       type: 'radio',
       name: 'direction',
       value: 'borrowed',
+      checked: isInitiallyBorrowed,
       style: { position: 'absolute', opacity: '0', pointerEvents: 'none' },
     });
 
     const lentLabel = h(
       'label',
       {
-        className: 'tab-btn active',
+        className: isInitiallyBorrowed ? 'tab-btn' : 'tab-btn active',
         style: {
           display: 'flex',
           alignItems: 'center',
@@ -146,7 +149,7 @@
     const borrowedLabel = h(
       'label',
       {
-        className: 'tab-btn',
+        className: isInitiallyBorrowed ? 'tab-btn active' : 'tab-btn',
         style: {
           display: 'flex',
           alignItems: 'center',
@@ -179,6 +182,7 @@
       id: 'loan-friend-name',
       name: 'counterparty_name',
       type: 'text',
+      value: isEdit ? existingLoan.counterparty_name : '',
       placeholder: 'e.g. Jordan',
       attrs: { required: true, maxlength: 80 },
     });
@@ -188,6 +192,7 @@
       name: 'amount',
       type: 'text',
       className: 'tabular-nums',
+      value: isEdit ? (Number(existingLoan.amount_cents) / 100).toFixed(2) : '',
       placeholder: '0.00',
       attrs: { required: true, inputmode: 'decimal' },
     });
@@ -196,7 +201,7 @@
       id: 'loan-due-date',
       name: 'due_date',
       type: 'date',
-      value: getTodayDate(),
+      value: isEdit ? existingLoan.due_date : getTodayDate(),
       attrs: { required: true },
     });
 
@@ -204,6 +209,7 @@
       id: 'loan-note',
       name: 'note',
       type: 'text',
+      value: isEdit ? existingLoan.note || '' : '',
       placeholder: 'Optional note (e.g. Coffee & printing)',
       attrs: { maxlength: 160 },
     });
@@ -211,7 +217,7 @@
     const submitBtn = h(
       'button',
       { className: 'btn btn-primary', type: 'submit' },
-      'Save Loan'
+      isEdit ? 'Update Loan' : 'Save Loan'
     );
     const cancelBtn = h(
       'button',
@@ -242,7 +248,10 @@
 
             const amountCents = parseAmountInput(amountInput.value);
             if (amountCents === null) {
-              setInlineError(errorBox, 'Enter a valid amount greater than $0.00.');
+              setInlineError(
+                errorBox,
+                `Enter a valid amount greater than ${window.LedgerUtils.formatCents(0)}.`
+              );
               amountInput.focus();
               return;
             }
@@ -259,20 +268,25 @@
             submitBtn.disabled = true;
             submitBtn.textContent = 'Saving...';
             try {
-              await window.LedgerApi.createLoan({
+              const payload = {
                 direction,
                 counterparty_name: counterpartyName,
                 amount_cents: amountCents,
                 due_date: dueDate,
                 note,
-              });
+              };
+              if (isEdit) {
+                await window.LedgerApi.updateLoan(existingLoan.id, payload);
+              } else {
+                await window.LedgerApi.createLoan(payload);
+              }
               closeDialog();
-              announce('Loan logged', 'success');
+              announce(isEdit ? 'Loan updated' : 'Loan logged', 'success');
               await triggerRefresh(containerEl, ctx);
             } catch (err) {
-              setInlineError(errorBox, err.message || 'Could not log loan.');
+              setInlineError(errorBox, err.message || 'Could not save loan.');
               submitBtn.disabled = false;
-              submitBtn.textContent = 'Save Loan';
+              submitBtn.textContent = isEdit ? 'Update Loan' : 'Save Loan';
             }
           },
         },
@@ -297,7 +311,11 @@
         h(
           'div',
           { className: 'field' },
-          h('label', { attrs: { for: 'loan-amount' } }, 'Amount ($)'),
+          h(
+            'label',
+            { attrs: { for: 'loan-amount' } },
+            `Amount (${window.LedgerUtils.getCurrencySymbol()})`
+          ),
           amountInput
         ),
         h(
@@ -329,7 +347,7 @@
       )
     );
 
-    window.LedgerUtils.openDialog('Log Loan', form);
+    window.LedgerUtils.openDialog(isEdit ? 'Edit Loan' : 'Log Loan', form);
     friendInput.focus();
   }
 
@@ -350,7 +368,8 @@
       { className: 'kpi-grid-3' },
       h(
         'article',
-        { className: 'card kpi-card' },
+        { className: 'card card-textured kpi-card' },
+        window.LedgerUtils.waveOverlay('rgba(11, 79, 70, 0.05)'),
         h(
           'div',
           { className: 'kpi-card-top' },
@@ -361,7 +380,8 @@
       ),
       h(
         'article',
-        { className: 'card kpi-card' },
+        { className: 'card card-textured kpi-card' },
+        window.LedgerUtils.waveOverlay('rgba(190, 18, 60, 0.045)'),
         h(
           'div',
           { className: 'kpi-card-top' },
@@ -382,7 +402,8 @@
       ),
       h(
         'article',
-        { className: 'card kpi-card' },
+        { className: 'card card-textured kpi-card' },
+        window.LedgerUtils.waveOverlay('rgba(180, 83, 9, 0.045)'),
         h(
           'div',
           { className: 'kpi-card-top' },
@@ -409,11 +430,135 @@
     );
   }
 
+  async function openLoanPaymentDialog(loan, containerEl, ctx) {
+    const { formatCents, getCurrencySymbol, parseDollarsToCents, closeDialog, announce } =
+      window.LedgerUtils;
+    const remainingCents = Number(
+      loan.remaining_cents !== undefined ? loan.remaining_cents : loan.amount_cents
+    );
+    const errorBox = h('div', {
+      className: 'alert alert-error hidden',
+      attrs: { role: 'alert' },
+    });
+
+    const amtInput = h('input', {
+      id: 'loan-pay-amount',
+      type: 'text',
+      className: 'tabular-nums',
+      value: (remainingCents / 100).toFixed(2),
+      placeholder: '0.00',
+      attrs: { required: true, inputmode: 'decimal' },
+    });
+    const noteInput = h('input', {
+      id: 'loan-pay-note',
+      type: 'text',
+      placeholder: 'Optional note (e.g. Partial cash)',
+      attrs: { maxlength: 140 },
+    });
+    const submitBtn = h('button', { className: 'btn btn-primary', type: 'submit' }, 'Record Payment');
+    const cancelBtn = h(
+      'button',
+      { className: 'btn btn-secondary', type: 'button', on: { click: () => closeDialog() } },
+      'Cancel'
+    );
+
+    const historyBox = h('div', { style: { borderTop: '1px solid var(--border-hairline)', paddingTop: '10px' } }, h('p', { className: 'muted', style: { margin: '0', fontSize: '0.75rem' } }, 'Loading payment history...'));
+
+    const form = h(
+      'form',
+      {
+        className: 'form-stack',
+        on: {
+          submit: async (event) => {
+            event.preventDefault();
+            setInlineError(errorBox, '');
+            const payCents = parseDollarsToCents(amtInput.value.trim(), { allowZero: false });
+            if (!Number.isInteger(payCents) || payCents <= 0) {
+              setInlineError(errorBox, 'Enter a valid amount greater than 0.');
+              amtInput.focus();
+              return;
+            }
+            if (payCents > remainingCents) {
+              setInlineError(errorBox, `Amount cannot exceed ${formatCents(remainingCents)} remaining.`);
+              amtInput.focus();
+              return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Saving...';
+            try {
+              await window.LedgerApi.repayLoan(loan.id, {
+                amount_cents: payCents,
+                note: noteInput.value.trim(),
+              });
+              closeDialog();
+              announce(payCents >= remainingCents ? 'Loan fully repaid' : 'Partial payment recorded', 'success');
+              await triggerRefresh(containerEl, ctx);
+            } catch (err) {
+              setInlineError(errorBox, err.message || 'Could not record payment.');
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Record Payment';
+            }
+          },
+        },
+      },
+      errorBox,
+      h('p', { className: 'muted tabular-nums', style: { margin: '0', fontSize: '0.8125rem' } }, `Remaining balance: ${formatCents(remainingCents)} of ${formatCents(loan.amount_cents)}`),
+      h(
+        'div',
+        { className: 'field' },
+        h('label', { attrs: { for: 'loan-pay-amount' } }, `Payment Amount (${getCurrencySymbol()})`),
+        amtInput
+      ),
+      h(
+        'div',
+        { className: 'field' },
+        h('label', { attrs: { for: 'loan-pay-note' } }, 'Note (Optional)'),
+        noteInput
+      ),
+      h(
+        'div',
+        { style: { display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' } },
+        cancelBtn,
+        submitBtn
+      ),
+      historyBox
+    );
+
+    window.LedgerUtils.openDialog(`Payment - ${loan.counterparty_name}`, form);
+    amtInput.focus();
+
+    try {
+      const res = await window.LedgerApi.getLoanRepayments(loan.id);
+      const reps = res?.repayments || [];
+      if (reps.length === 0) {
+        historyBox.replaceChildren(h('p', { className: 'muted', style: { margin: '0', fontSize: '0.75rem' } }, 'No partial payments recorded yet.'));
+      } else {
+        historyBox.replaceChildren(
+          h('p', { style: { margin: '0 0 6px 0', fontSize: '0.75rem', fontWeight: '700' } }, `Previous Payments (${reps.length})`),
+          ...reps.map((r) =>
+            h(
+              'div',
+              { className: 'sub-tile', style: { marginTop: '6px' } },
+              h('span', { className: 'muted tabular-nums', style: { fontSize: '0.75rem' } }, `${formatShortDate(r.repaid_at)}${r.note ? ` · ${r.note}` : ''}`),
+              h('span', { className: 'tabular-nums text-positive', style: { fontWeight: '700', fontSize: '0.8125rem' } }, formatCents(r.amount_cents))
+            )
+          )
+        );
+      }
+    } catch {
+      historyBox.replaceChildren();
+    }
+  }
+
   function renderLoanRow(loan, containerEl, ctx) {
     const { formatCents, announce } = window.LedgerUtils;
     const status = getLoanStatus(loan);
     const isRepaid = status === 'repaid';
     const isLent = loan.direction === 'lent';
+    const remainingCents = Number(
+      loan.remaining_cents !== undefined ? loan.remaining_cents : loan.amount_cents
+    );
+    const repaidCents = Number(loan.repaid_cents || 0);
 
     const titleText = isLent
       ? `Lent to ${loan.counterparty_name}`
@@ -429,7 +574,8 @@
       isRepaid && loan.repaid_at
         ? `Repaid ${formatShortDate(loan.repaid_at)}`
         : `Due ${formatShortDate(loan.due_date)}`;
-    const detailLine = loan.note ? `${dueLabel} · ${loan.note}` : dueLabel;
+    const partialInfo = !isRepaid && repaidCents > 0 ? ` · ${formatCents(repaidCents)} paid` : '';
+    const detailLine = `${dueLabel}${partialInfo}${loan.note ? ` · ${loan.note}` : ''}`;
 
     const iconTile = h(
       'span',
@@ -467,23 +613,21 @@
           type: 'button',
           className: 'btn btn-soft btn-sm',
         },
-        'Mark repaid'
+        repaidCents > 0 ? 'Add payment' : 'Mark repaid'
       );
-      repayBtn.addEventListener('click', async () => {
-        repayBtn.disabled = true;
-        repayBtn.textContent = 'Updating...';
-        try {
-          await window.LedgerApi.repayLoan(loan.id);
-          announce('Loan marked as repaid', 'success');
-          await triggerRefresh(containerEl, ctx);
-        } catch (err) {
-          announce(err.message || 'Could not mark loan as repaid.', 'error');
-          repayBtn.disabled = false;
-          repayBtn.textContent = 'Mark repaid';
-        }
-      });
+      repayBtn.addEventListener('click', () => openLoanPaymentDialog(loan, containerEl, ctx));
       actionButtons.push(repayBtn);
     }
+    const editLoanBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'btn btn-secondary btn-sm',
+        on: { click: () => openLogLoanDialog(containerEl, ctx, loan) },
+      },
+      'Edit'
+    );
+    actionButtons.push(editLoanBtn);
     actionButtons.push(removeBtn);
 
     return h(
@@ -542,7 +686,7 @@
             className: amountClass,
             style: { fontFamily: 'var(--font-headline)', fontSize: '1rem', fontWeight: '600' },
           },
-          formatCents(loan.amount_cents)
+          isRepaid ? formatCents(loan.amount_cents) : formatCents(remainingCents)
         ),
         h(
           'div',
@@ -555,6 +699,7 @@
 
   function renderViewContent(containerEl, ctx, loans, summary) {
     const activeFilter = ctx?.state?.loanFilter || 'all';
+    const searchQuery = (ctx?.state?.loanQuery || '').trim().toLowerCase();
 
     const counts = {
       all: loans.length,
@@ -568,9 +713,13 @@
 
     const filteredLoans = loans.filter((loan) => {
       const s = getLoanStatus(loan);
-      if (activeFilter === 'active') return s === 'pending' || s === 'overdue';
-      if (activeFilter === 'overdue') return s === 'overdue';
-      if (activeFilter === 'repaid') return s === 'repaid';
+      if (activeFilter === 'active' && s !== 'pending' && s !== 'overdue') return false;
+      if (activeFilter === 'overdue' && s !== 'overdue') return false;
+      if (activeFilter === 'repaid' && s !== 'repaid') return false;
+      if (searchQuery) {
+        const hay = `${loan.counterparty_name || ''} ${loan.note || ''}`.toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
       return true;
     });
 
@@ -606,27 +755,53 @@
       { id: 'repaid', label: `Repaid (${counts.repaid})` },
     ];
 
+    const searchBox = h('input', {
+      id: 'loans-search-input',
+      type: 'search',
+      value: ctx?.state?.loanQuery || '',
+      placeholder: 'Search friend or note...',
+      attrs: { 'aria-label': 'Search loans' },
+      style: { maxWidth: '240px', minHeight: '36px', padding: '6px 12px' },
+      on: {
+        input: (e) => {
+          if (ctx && ctx.state) ctx.state.loanQuery = e.target.value;
+          const pos = e.target.selectionStart;
+          renderViewContent(containerEl, ctx, loans, summary);
+          const next = document.getElementById('loans-search-input');
+          if (next) {
+            next.focus();
+            if (typeof pos === 'number') next.setSelectionRange(pos, pos);
+          }
+        },
+      },
+    });
+
     const filterBar = h(
       'div',
-      { className: 'pill-row' },
-      ...filterDefs.map((f) => {
-        const isSelected = activeFilter === f.id;
-        return h(
-          'button',
-          {
-            type: 'button',
-            className: isSelected ? 'pill-btn active' : 'pill-btn',
-            attrs: { 'aria-pressed': String(isSelected) },
-            on: {
-              click: () => {
-                if (ctx && ctx.state) ctx.state.loanFilter = f.id;
-                renderViewContent(containerEl, ctx, loans, summary);
+      { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+      h(
+        'div',
+        { className: 'pill-row' },
+        ...filterDefs.map((f) => {
+          const isSelected = activeFilter === f.id;
+          return h(
+            'button',
+            {
+              type: 'button',
+              className: isSelected ? 'pill-btn active' : 'pill-btn',
+              attrs: { 'aria-pressed': String(isSelected) },
+              on: {
+                click: () => {
+                  if (ctx && ctx.state) ctx.state.loanFilter = f.id;
+                  renderViewContent(containerEl, ctx, loans, summary);
+                },
               },
             },
-          },
-          f.label
-        );
-      })
+            f.label
+          );
+        })
+      ),
+      loans.length > 0 ? searchBox : null
     );
 
     let listBody;
@@ -668,9 +843,10 @@
     const listCard = h(
       'section',
       {
-        className: 'card',
+        className: 'card card-textured',
         style: { display: 'flex', flexDirection: 'column', gap: '14px' },
       },
+      window.LedgerUtils.waveOverlay('rgba(49, 46, 129, 0.04)'),
       filterBar,
       listBody
     );
@@ -688,9 +864,11 @@
 
   async function render(containerEl, ctx) {
     if (!containerEl) return;
-    containerEl.replaceChildren(
-      h('div', { className: 'card muted' }, 'Loading loans...')
-    );
+    if (containerEl.childElementCount === 0) {
+      containerEl.replaceChildren(
+        h('div', { className: 'card muted' }, 'Loading loans...')
+      );
+    }
 
     try {
       const { loans = [], summary = {} } = await window.LedgerApi.getLoans();

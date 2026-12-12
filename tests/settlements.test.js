@@ -48,7 +48,7 @@ async function registerUser(name, email) {
   assert.ok(setCookie);
   const cookie = setCookie.split(';')[0];
   const body = await res.json();
-  return { user: body.user, cookie };
+  return { user: body.user, cookie, csrfToken: body.csrfToken };
 }
 
 function createGroupWithMembers(db, name, inviteCode, createdBy, memberIds) {
@@ -368,6 +368,7 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
     headers: {
       'Content-Type': 'application/json',
       Cookie: outsider.cookie,
+      'X-CSRF-Token': outsider.csrfToken,
     },
     body: JSON.stringify({
       group_id: group1Id,
@@ -382,6 +383,7 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
     headers: {
       'Content-Type': 'application/json',
       Cookie: charlie.cookie,
+      'X-CSRF-Token': charlie.csrfToken,
     },
     body: JSON.stringify({
       group_id: group1Id,
@@ -396,6 +398,7 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
     headers: {
       'Content-Type': 'application/json',
       Cookie: charlie.cookie,
+      'X-CSRF-Token': charlie.csrfToken,
     },
     body: JSON.stringify({
       group_id: group1Id,
@@ -411,6 +414,7 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
       headers: {
         'Content-Type': 'application/json',
         Cookie: charlie.cookie,
+        'X-CSRF-Token': charlie.csrfToken,
       },
       body: JSON.stringify({
         group_id: group1Id,
@@ -431,6 +435,7 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
     headers: {
       'Content-Type': 'application/json',
       Cookie: charlie.cookie,
+      'X-CSRF-Token': charlie.csrfToken,
     },
     body: JSON.stringify({
       group_id: group1Id,
@@ -463,6 +468,7 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
     headers: {
       'Content-Type': 'application/json',
       Cookie: bob.cookie,
+      'X-CSRF-Token': bob.csrfToken,
     },
     body: JSON.stringify({
       group_id: group1Id,

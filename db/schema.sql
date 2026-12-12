@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'USD',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -101,11 +102,44 @@ CREATE TABLE IF NOT EXISTS loans (
   direction TEXT NOT NULL CHECK (direction IN ('lent', 'borrowed')),
   counterparty_name TEXT NOT NULL,
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  repaid_cents INTEGER NOT NULL DEFAULT 0 CHECK (repaid_cents >= 0),
   due_date TEXT NOT NULL, -- YYYY-MM-DD
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'repaid')),
   note TEXT NOT NULL DEFAULT '',
   repaid_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS loan_repayments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  loan_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  note TEXT NOT NULL DEFAULT '',
+  repaid_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (loan_id) REFERENCES loans(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS goals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  target_cents INTEGER NOT NULL CHECK (target_cents > 0),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS goal_contributions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  goal_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  note TEXT NOT NULL DEFAULT '',
+  contributed_date TEXT NOT NULL, -- YYYY-MM-DD
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
@@ -116,3 +150,27 @@ CREATE INDEX IF NOT EXISTS idx_shared_expenses_group_status ON shared_expenses(g
 CREATE INDEX IF NOT EXISTS idx_shared_splits_expense ON shared_expense_splits(expense_id);
 CREATE INDEX IF NOT EXISTS idx_settlements_group ON settlements(group_id);
 CREATE INDEX IF NOT EXISTS idx_loans_user_due ON loans(user_id, status, due_date);
+CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id);
+CREATE INDEX IF NOT EXISTS idx_goal_contributions_user_date ON goal_contributions(user_id, contributed_date);
+
+CREATE TABLE IF NOT EXISTS recurring_expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  category TEXT NOT NULL,
+  day_of_month INTEGER NOT NULL CHECK (day_of_month >= 1 AND day_of_month <= 31),
+  last_logged_month TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS notification_dismissals (
+  user_id INTEGER NOT NULL,
+  alert_key TEXT NOT NULL,
+  dismissed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, alert_key),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_user ON recurring_expenses(user_id);
