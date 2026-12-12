@@ -1577,3 +1577,13 @@ input[type="month"] {
 
 .toast-success { border-left-color: var(--positive); }
 .toast-error { border-left-color: var(--negative); }
+
+/* Reusable Layout Helpers (replace repeated inline JS flex styles) */
+.col-stack { display: flex; flex-direction: column; gap: 16px; }
+.col-stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.col-stack-lg { display: flex; flex-direction: column; gap: 20px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.row-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+.card-col { display: flex; flex-direction: column; gap: 14px; }
+

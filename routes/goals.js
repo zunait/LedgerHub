@@ -4,6 +4,11 @@ const { requireAuth } = require('../middleware/auth');
 const { idempotencyMiddleware } = require('../middleware/idempotency');
 const { getMonthInTimeZone, getDateInTimeZone } = require('../services/time');
 const {
+  parsePositiveInt: parsePositiveIntId,
+  isValidMonth,
+  isValidDate,
+} = require('../services/validators');
+const {
   normalizeCurrency,
   getFxMicrosForCurrency,
   convertCents,
@@ -12,35 +17,8 @@ const { recordAuditLog } = require('../services/audit');
 
 const router = express.Router();
 
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
 router.use(requireAuth);
 router.use(idempotencyMiddleware);
-
-function isValidMonth(value) {
-  return typeof value === 'string' && MONTH_REGEX.test(value);
-}
-
-function isValidDate(value) {
-  if (typeof value !== 'string' || !DATE_REGEX.test(value)) {
-    return false;
-  }
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
-function parsePositiveIntId(raw) {
-  const str = String(raw ?? '');
-  if (!/^\d+$/.test(str)) return null;
-  const num = Number(str);
-  return Number.isSafeInteger(num) && num > 0 ? num : null;
-}
 
 function formatGoalSummary(row, month, reportingCurrency = 'USD') {
   const db = getDb();

@@ -9,16 +9,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=20261211-ui3" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261212-ref1" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
-  <script src="/js/utils.js?v=20261211-ui3" defer></script>
-  <script src="/js/api.js?v=20261211-ui3" defer></script>
-  <script src="/js/views/overview.js?v=20261211-ui3" defer></script>
-  <script src="/js/views/personal.js?v=20261211-ui3" defer></script>
-  <script src="/js/views/groups.js?v=20261211-ui3" defer></script>
-  <script src="/js/views/loans.js?v=20261211-ui3" defer></script>
-  <script src="/js/views/more.js?v=20261211-ui3" defer></script>
-  <script src="/js/app.js?v=20261211-ui3" defer></script>
+  <script src="/js/utils.js?v=20261212-ref1" defer></script>
+  <script src="/js/api.js?v=20261212-ref1" defer></script>
+  <script src="/js/modals/quickAdd.js?v=20261212-ref1" defer></script>
+  <script src="/js/modals/accountAndAlerts.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/overview.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/personalModals.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/personalCharts.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/personal.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/groupsModals.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/groups.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/loansModals.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/loans.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/moreModals.js?v=20261212-ref1" defer></script>
+  <script src="/js/views/more.js?v=20261212-ref1" defer></script>
+  <script src="/js/app.js?v=20261212-ref1" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -71,6 +78,10 @@
     </nav>
 
     <main id="main-content" class="main-content" tabindex="-1">
+      <!-- =================================================================
+           AUTHENTICATION SCREEN (Visible before user logs in)
+           Controlled by public/js/app.js + public/js/modals/accountAndAlerts.js
+           ================================================================= -->
       <section id="auth-view" class="auth-shell" aria-label="Account access">
         <div class="auth-intro">
           <span class="auth-kicker">Student Money, Simplified</span>
@@ -126,11 +137,20 @@
         </div>
       </section>
 
+      <!-- =================================================================
+           MAIN SPA WORKSPACE (5 tab containers populated safely by JS views)
+           app.js shows the active tab container and hides the other four.
+           ================================================================= -->
       <section id="app-shell" class="app-shell hidden" aria-label="LedgerHub Workspace">
+        <!-- Home tab: rendered by public/js/views/overview.js -->
         <div id="view-overview" class="app-view" data-view-panel="overview"></div>
+        <!-- Spending tab: rendered by public/js/views/personal.js + personalCharts.js -->
         <div id="view-personal" class="app-view hidden" data-view-panel="personal"></div>
+        <!-- Groups tab: rendered by public/js/views/groups.js -->
         <div id="view-groups" class="app-view hidden" data-view-panel="groups"></div>
+        <!-- Loans tab: rendered by public/js/views/loans.js -->
         <div id="view-loans" class="app-view hidden" data-view-panel="loans"></div>
+        <!-- More tab: rendered by public/js/views/more.js -->
         <div id="view-more" class="app-view hidden" data-view-panel="more"></div>
       </section>
     </main>
@@ -165,6 +185,7 @@
     </nav>
   </div>
 
+  <!-- Shared Native <dialog> Popup Container (opened via LedgerUtils.openDialog) -->
   <dialog id="app-dialog" class="app-dialog" closedby="any" aria-labelledby="app-dialog-title">
     <div class="dialog-panel">
       <div class="dialog-header">
@@ -175,6 +196,7 @@
     </div>
   </dialog>
 
+  <!-- Ephemeral Toast Notifications (rendered via LedgerUtils.announce) -->
   <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>

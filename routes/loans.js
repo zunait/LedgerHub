@@ -4,6 +4,10 @@ const { requireAuth } = require('../middleware/auth');
 const { idempotencyMiddleware } = require('../middleware/idempotency');
 const { getDateInTimeZone } = require('../services/time');
 const {
+  parsePositiveInt: parsePositiveIntId,
+  isValidDate: isValidDateYYYYMMDD,
+} = require('../services/validators');
+const {
   normalizeCurrency,
   getFxMicrosForCurrency,
   convertCents,
@@ -18,30 +22,6 @@ const LOAN_COLUMNS =
 
 router.use(requireAuth);
 router.use(idempotencyMiddleware);
-
-function isValidDateYYYYMMDD(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const [yearStr, monthStr, dayStr] = value.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
-function parsePositiveIntId(rawId) {
-  if (typeof rawId !== 'string' || !/^\d+$/.test(rawId)) {
-    return null;
-  }
-  const id = Number(rawId);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
 
 function formatLoan(row, today, reportingCurrency = 'USD') {
   const effectiveStatus =

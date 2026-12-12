@@ -5,25 +5,13 @@ const { idempotencyMiddleware } = require('../middleware/idempotency');
 const { computeGroupBalances } = require('../services/groupBalances');
 const { simplifyDebts } = require('../services/simplifyDebts');
 const { getFxMicrosForCurrency, convertCents } = require('../services/currency');
+const { parsePositiveInt } = require('../services/validators');
 const { recordAuditLog } = require('../services/audit');
 
 const router = express.Router();
 
 router.use(requireAuth);
 router.use(idempotencyMiddleware);
-
-function parsePositiveInt(val) {
-  if (typeof val === 'number') {
-    return Number.isInteger(val) && val > 0 ? val : null;
-  }
-  if (typeof val === 'string') {
-    const trimmed = val.trim();
-    if (!/^\d+$/.test(trimmed)) return null;
-    const num = Number(trimmed);
-    return Number.isSafeInteger(num) && num > 0 ? num : null;
-  }
-  return null;
-}
 
 function isGroupMember(db, groupId, userId, { activeOnly = true } = {}) {
   const sql = activeOnly

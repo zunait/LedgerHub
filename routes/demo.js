@@ -2,20 +2,16 @@ const express = require('express');
 const { getDb, withTransaction } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { shiftMonth } = require('../services/analytics');
-const { getMonthInTimeZone } = require('../services/time');
+const { resolveMonthQuery } = require('../services/validators');
 const { getFxMicrosForCurrency } = require('../services/currency');
 const { recordAuditLog } = require('../services/audit');
 
 const router = express.Router();
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 router.use(requireAuth);
 
 function resolveMonth(rawMonth, timezone = 'UTC') {
-  if (rawMonth === undefined || rawMonth === '') {
-    return getMonthInTimeZone(timezone);
-  }
-  return typeof rawMonth === 'string' && MONTH_REGEX.test(rawMonth) ? rawMonth : null;
+  return resolveMonthQuery(rawMonth, timezone).month;
 }
 
 router.post('/seed', (req, res) => {

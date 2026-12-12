@@ -2,7 +2,7 @@ const express = require('express');
 const { getDb, withTransaction } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { idempotencyMiddleware } = require('../middleware/idempotency');
-const { getMonthInTimeZone } = require('../services/time');
+const { isValidMonth, isValidDate, resolveMonthQuery } = require('../services/validators');
 const {
   normalizeCurrency,
   getFxMicrosForCurrency,
@@ -12,37 +12,10 @@ const { recordAuditLog } = require('../services/audit');
 
 const router = express.Router();
 
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const EXPENSE_COLUMNS =
   'id, user_id, amount_cents, currency, fx_rate_micros, category, note, expense_date, replaces_id, version, created_at';
 
-function isValidMonth(value) {
-  return typeof value === 'string' && MONTH_REGEX.test(value);
-}
-
-function isValidDate(value) {
-  if (typeof value !== 'string' || !DATE_REGEX.test(value)) {
-    return false;
-  }
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
-
-function resolveOptionalMonthQuery(rawMonth, timezone = 'UTC') {
-  if (rawMonth === undefined || rawMonth === '') {
-    return { month: getMonthInTimeZone(timezone), error: null };
-  }
-  if (!isValidMonth(rawMonth)) {
-    return { month: null, error: 'Invalid month format. Expected YYYY-MM' };
-  }
-  return { month: rawMonth, error: null };
-}
+const resolveOptionalMonthQuery = resolveMonthQuery;
 
 function formatExpenseRow(row, reportingCurrency) {
   const rowCurrency = row.currency || reportingCurrency || 'USD';

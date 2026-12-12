@@ -2,28 +2,17 @@ const express = require('express');
 const { getDb, withTransaction } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { idempotencyMiddleware } = require('../middleware/idempotency');
-const { getMonthInTimeZone } = require('../services/time');
+const { parsePositiveInt: parsePositiveId, resolveMonthQuery } = require('../services/validators');
 const { getFxMicrosForCurrency } = require('../services/currency');
 const { recordAuditLog } = require('../services/audit');
 
 const router = express.Router();
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 router.use(requireAuth);
 router.use(idempotencyMiddleware);
 
 function resolveMonth(rawMonth, timezone = 'UTC') {
-  if (rawMonth === undefined || rawMonth === '') {
-    return getMonthInTimeZone(timezone);
-  }
-  return typeof rawMonth === 'string' && MONTH_REGEX.test(rawMonth) ? rawMonth : null;
-}
-
-function parsePositiveId(raw) {
-  const str = String(raw ?? '');
-  if (!/^\d+$/.test(str)) return null;
-  const num = Number(str);
-  return Number.isSafeInteger(num) && num > 0 ? num : null;
+  return resolveMonthQuery(rawMonth, timezone).month;
 }
 
 router.get('/', (req, res) => {

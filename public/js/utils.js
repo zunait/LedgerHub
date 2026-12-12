@@ -446,6 +446,15 @@
       return;
     }
 
+    if (key === 'attrs' && isPlainObject(value)) {
+      for (const [attrKey, attrVal] of Object.entries(value)) {
+        if (attrVal !== undefined && attrVal !== null && attrVal !== false) {
+          node.setAttribute(attrKey, attrVal === true ? '' : String(attrVal));
+        }
+      }
+      return;
+    }
+
     if (key === 'style') {
       if (isPlainObject(value)) {
         Object.assign(node.style, value);
@@ -593,6 +602,40 @@
     }
   }
 
+  function formatShortDate(raw, includeYear = false) {
+    if (!raw || typeof raw !== 'string') return '';
+    const datePart = raw.includes('T') ? raw.slice(0, 10) : raw.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return raw;
+    const [year, month, day] = datePart.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    const opts = { month: 'short', day: 'numeric', timeZone: 'UTC' };
+    if (includeYear) opts.year = 'numeric';
+    return new Intl.DateTimeFormat('en-US', opts).format(date);
+  }
+
+  function makeIcon(name, className = '') {
+    const cls = className ? `material-symbols-outlined ${className}` : 'material-symbols-outlined';
+    return el('span', { className: cls, 'aria-hidden': 'true', textContent: name });
+  }
+
+  function makeField(labelText, inputEl, hintText = null) {
+    const forId = inputEl?.id || undefined;
+    const label = el('label', forId ? { htmlFor: forId, textContent: labelText } : { textContent: labelText });
+    const hint = hintText ? el('span', { className: 'field-hint', textContent: hintText }) : null;
+    return el('div', { className: 'field' }, label, inputEl, hint);
+  }
+
+  function setFormError(errorBox, msg) {
+    if (!errorBox) return;
+    if (!msg) {
+      errorBox.textContent = '';
+      errorBox.classList.add('hidden');
+      return;
+    }
+    errorBox.textContent = msg;
+    errorBox.classList.remove('hidden');
+  }
+
   function closeDialog() {
     const dialog = document.getElementById('app-dialog');
     const bodyEl = document.getElementById('app-dialog-body');
@@ -611,8 +654,21 @@
     }
   }
 
+  const EXPENSE_CATEGORIES = [
+    'Food & Dining',
+    'Coffee & Snacks',
+    'Groceries',
+    'Transport',
+    'Textbooks & Study',
+    'Rent & Utilities',
+    'Entertainment',
+    'Health',
+    'Other',
+  ];
+
   window.LedgerViews = window.LedgerViews || {};
   window.LedgerUtils = {
+    EXPENSE_CATEGORIES,
     formatCents,
     formatSignedCents,
     formatOpticalCents,
@@ -625,7 +681,11 @@
     getTimeZone,
     getTodayDate,
     getCurrentMonth,
+    formatShortDate,
     el,
+    makeIcon,
+    makeField,
+    setFormError,
     getCategoryMeta,
     makeCategoryIcon,
     waveOverlay,

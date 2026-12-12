@@ -2,12 +2,11 @@ const express = require('express');
 const { getDb } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimit');
-const { getMonthInTimeZone } = require('../services/time');
+const { resolveMonthQuery } = require('../services/validators');
 const { computeFinancialAnalytics } = require('../services/analytics');
 const { generateFinancialAdvice, answerFinancialQuestion } = require('../services/aiInsights');
 
 const router = express.Router();
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const CURRENCY_SYMBOLS = {
   USD: '$',
@@ -36,10 +35,7 @@ const aiAskLimiter = createRateLimiter({
 router.use(requireAuth);
 
 function resolveMonth(rawMonth, timezone = 'UTC') {
-  if (rawMonth === undefined || rawMonth === '') {
-    return getMonthInTimeZone(timezone);
-  }
-  return typeof rawMonth === 'string' && MONTH_REGEX.test(rawMonth) ? rawMonth : null;
+  return resolveMonthQuery(rawMonth, timezone).month;
 }
 
 router.get('/', async (req, res) => {

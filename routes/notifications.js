@@ -3,19 +3,16 @@ const { getDb } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { computeGroupBalances } = require('../services/groupBalances');
 const { simplifyDebts } = require('../services/simplifyDebts');
-const { getMonthInTimeZone, getDateInTimeZone } = require('../services/time');
+const { getDateInTimeZone } = require('../services/time');
+const { resolveMonthQuery } = require('../services/validators');
 const { convertCents } = require('../services/currency');
 
 const router = express.Router();
-const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 router.use(requireAuth);
 
 function resolveMonth(rawMonth, timezone = 'UTC') {
-  if (rawMonth === undefined || rawMonth === '') {
-    return getMonthInTimeZone(timezone);
-  }
-  return typeof rawMonth === 'string' && MONTH_REGEX.test(rawMonth) ? rawMonth : null;
+  return resolveMonthQuery(rawMonth, timezone).month;
 }
 
 router.get('/', (req, res) => {
