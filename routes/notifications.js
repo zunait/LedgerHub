@@ -83,7 +83,7 @@ router.get('/', (req, res) => {
       type: 'approval',
       severity: 'info',
       title: `Approve "${b.description}"`,
-      detail: `${b.groupName} · Share ${b.share_cents}`,
+      detail: b.groupName,
       amount_cents: Number(b.share_cents),
       currency: b.currency || 'USD',
       groupId: b.groupId,

@@ -8,7 +8,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledgerhub-demo-test-'));
 process.env.DB_PATH = path.join(tempDir, 'test-finance.db');
 
 const app = require('../server');
-const { closeDb } = require('../db/database');
+const { getDb, closeDb } = require('../db/database');
 
 let server;
 let baseUrl;
@@ -77,7 +77,16 @@ test('CSV export neutralizes formula cells, password change updates credentials,
   });
   assert.equal(loginNew.status, 200);
 
-  // Demo seed & reset
+  // Demo seed & reset: blocked for standard users, allowed for admins
+  const blockedRes = await fetch(`${baseUrl}/api/demo/seed`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ month: '2026-12' }),
+  });
+  assert.equal(blockedRes.status, 403);
+
+  getDb().prepare('UPDATE users SET is_admin = 1 WHERE email = ?').run('demouser@example.com');
+
   const seedRes = await fetch(`${baseUrl}/api/demo/seed`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },

@@ -1,6 +1,6 @@
 # LedgerHub Codebase Guide
 
-Welcome to **LedgerHub**. This guide explains how the project is organized and how data moves between the browser and the server. It uses plain HTML, CSS, Vanilla JavaScript, and Node.js (CommonJS).
+Welcome to **LedgerHub**. This guide explains how the project is organized and how data moves between the browser and the server. It uses a clean plain-HTML shell (`public/index.html`) with cached partial view files (`public/views/*.html`), separate CSS files, Vanilla JavaScript, and Node.js (CommonJS).
 
 ---
 
@@ -10,9 +10,10 @@ Welcome to **LedgerHub**. This guide explains how the project is organized and h
 LedgerHub/
 ├── server.js                 # Express app entry point, middleware, and API route mounting
 ├── db/
-│   └── database.js           # SQLite setup, migrations, and transaction helper (withTransaction)
+│   ├── database.js           # SQLite setup, migrations, and transaction helper (withTransaction)
+│   └── migrations/           # Ordered SQL migrations (001_initial, 002_production_hardening, 003_admin_role)
 ├── middleware/               # CommonJS functions that run before route handlers
-│   ├── auth.js               # Checks session cookie and sets req.user
+│   ├── auth.js               # Checks session cookie, sets req.user + isAdminUser helper
 │   ├── csrf.js               # Validates CSRF token on write requests (POST/PATCH/PUT/DELETE)
 │   ├── idempotency.js        # Prevents duplicate writes if a client retries the same request
 │   ├── observability.js      # Adds request IDs and tracks live health metrics
@@ -28,7 +29,7 @@ LedgerHub/
 │   ├── insights.js           # Statistical analytics and AI financial advisor
 │   ├── recurring.js          # Repeating monthly bill templates
 │   ├── notifications.js      # Active alerts and dismissals
-│   ├── demo.js               # One-click sample student data seed and reset
+│   ├── demo.js               # Admin-only sample student data seed and reset
 │   └── audit.js              # User activity and ledger audit history
 ├── services/                 # Shared backend logic & unit tests (CommonJS)
 │   ├── validators.js         # Shared input parsers (parsePositiveInt, isValidMonth, etc.)
@@ -44,41 +45,44 @@ LedgerHub/
 │   ├── mailer.js             # Email verification & password reset token delivery
 │   ├── time.js               # Timezone-aware date/month helpers
 │   └── logger.js             # Structured JSON logger
-└── public/                   # Frontend files served directly by Express (no build step)
-    ├── index.html            # Single-Page App (SPA) shell with containers for views & modals
+└── public/                   # Plain HTML + Cached Partial-View SPA served directly by Express
+    ├── index.html            # Main shell: auth forms, top bar, nav dock, <dialog>, script tags
+    ├── views/                # Separate plain HTML partials fetched once and cached in memory
+    │   ├── overview.html     # Home dashboard with hero budget card, bento KPIs & actions
+    │   ├── personal.html     # Spending page: budget, expenses, charts, AI advisor, recurring
+    │   ├── groups.html       # Groups page: balances, who pays whom, shared bills
+    │   ├── loans.html        # Loans page: friend IOUs, filters, partial repayments
+    │   └── more.html         # Settings page: profile, currency, timezone, admin tools, goals
     ├── css/
-    │   └── styles.css        # Design tokens, textured cards, floating nav bar, modal styles
+    │   ├── base.css          # Colors (:root), fonts, reset, forms, buttons, chips, badges
+    │   ├── layout.css        # Header bar, desktop fixed nav, mobile dock, swipe view shell
+    │   ├── cards.css         # Cards, KPI grids, progress bars, lists, filter bar, charts
+    │   ├── overview.css      # Home hero card, 2x2 bento grid, pending action cards
+    │   └── modals.css        # Native <dialog> modal styles and toast alerts
     └── js/
-        ├── utils.js          # Shared helpers: el(), money formatting, dates, icons, dialog open/close
-        ├── api.js            # Fetch wrapper (credentials, CSRF header, error formatting)
-        ├── app.js            # Auth state, hash routing (#overview..#more), view switching
+        ├── utils.js          # Helpers: formatCents(), cloneTemplate(), openDialog(), el()
+        ├── api.js            # Fetch wrapper (credentials, CSRF header, Idempotency-Key)
+        ├── common.js         # Auth flow, partial HTML cache/prefetch, tab switching, swipe L/R, notifications
         ├── modals/
-        │   ├── quickAdd.js           # Universal 4-mode Quick Add modal (Expense | Split | IOU | Goal)
-        │   └── accountAndAlerts.js   # Notifications drawer & Recover Password dialog
-        └── views/
-            ├── overview.js           # Home dashboard (balance summary, quick actions, pending items)
-            ├── personal.js           # Budget & personal expense list with search/filter/sort
-            ├── personalModals.js     # Add/Edit Expense & Recurring Bills dialogs
-            ├── personalCharts.js     # Doughnut, daily bar, burn-rate pace charts & AI Advisor tab
-            ├── groups.js             # Group balances, "who pays whom", shared bills list
-            ├── groupsModals.js       # New Group, Join Code, Add Friend, & Equal/Custom Split dialogs
-            ├── loans.js              # Active, overdue, and repaid friend IOUs list
-            ├── loansModals.js        # Add/Edit Loan & Partial Payment dialogs
-            ├── more.js               # Account profile, currency/timezone/month settings, savings goals
-            └── moreModals.js         # Password change, verify email, active sessions, & goal dialogs
+        │   └── quickAdd.js   # Universal 4-mode Quick Add modal (Expense | Split | IOU | Goal)
+        ├── overview.js       # Registers window.LedgerViews.overview (mount / refresh)
+        ├── personal.js       # Registers window.LedgerViews.personal (mount / refresh)
+        ├── personalCharts.js # Chart.js category doughnut, daily bar, burn-rate pace & AI metrics
+        ├── groups.js         # Registers window.LedgerViews.groups (mount / refresh)
+        ├── loans.js          # Registers window.LedgerViews.loans (mount / refresh)
+        └── more.js           # Registers window.LedgerViews.more (mount / refresh + admin gating)
 ```
 
 ---
 
-## 2. How the Single-Page App (SPA) Works
+## 2. How the Cached Partial-View Frontend Works
 
-If you open `public/index.html`, the five main view containers (`#view-overview`, `#view-personal`, `#view-groups`, `#view-loans`, `#view-more`) look empty at first. That is intentional:
+Every screen still lives in its own readable HTML file (`public/views/*.html`) without React or a bundler, while switching tabs feels instant:
 
-1. Browser downloads all `<script defer>` files listed in `public/index.html` in order:
-   `utils.js` -> `api.js` -> `modals/*.js` -> `views/*.js` -> `app.js`.
-2. Each file wraps itself in an IIFE `(function () { ... })();` and attaches a clean global object (for example `window.LedgerUtils`, `window.LedgerApi`, `window.LedgerViews.personal`).
-3. `app.js` runs when `DOMContentLoaded` fires, checks `/api/auth/me`, shows either `#auth-view` or `#app-shell`, and calls `viewModule.render(viewEl, ctx)` for the active tab.
-4. Every view creates HTML nodes safely using `window.LedgerUtils.el(tag, props, ...children)` instead of `innerHTML` string concatenation. This prevents XSS bugs automatically.
+1. `public/index.html` loads the shared shell (auth screen, top bar, floating bottom nav, `<dialog>`, CSS files, and `<script defer>` files) once.
+2. When the user logs in, `public/js/common.js` opens the active tab immediately and quietly prefetches the other `public/views/*.html` files into a memory cache (`viewCache`) + background-warms view data.
+3. Clicking a nav button or swiping Left/Right on mobile switches panels in milliseconds with CSS transition (`.view-enter`) and stale-while-revalidate refresh, avoiding slow full-page reloads.
+4. Each view module in `public/js/*.js` registers `{ mount(panel, ctx), refresh(ctx) }` on `window.LedgerViews` and clones `<template>` blocks from its HTML partial via `cloneTemplate()`.
 
 ---
 
@@ -101,5 +105,5 @@ When the browser makes an API call (for example `POST /api/expenses`):
 ## 4. Key Engineering Rules Used Here
 
 - **All money is stored in integer cents**: We avoid JavaScript floating-point math (`0.1 + 0.2 = 0.30000000000000004`) by converting user dollar/taka inputs via `parseDollarsToCents()` into integer cents before saving or splitting.
-- **Module style**: Backend uses **CommonJS** (`require` / `module.exports`). Frontend uses **plain `<script defer>` files** with no bundler or transpiler required.
-- **No `innerHTML` for user data**: Every DOM node is built via `el()` using `textContent`, so user notes or group names can never inject HTML/script tags.
+- **Module style**: Backend uses **CommonJS** (`require` / `module.exports`). Frontend uses **plain HTML pages, separate CSS files, and `<script defer>` files** with no bundler or transpiler required.
+- **XSS protection**: Dynamic user text (notes, names, descriptions) is always written via `.textContent` or `el()`, never `innerHTML`.

@@ -1,0 +1,246 @@
+<div class="dashboard-header">
+  <div>
+    <h2 tabindex="-1">Personal Expenses</h2>
+    <p class="page-subtitle" id="personal-month-label"></p>
+  </div>
+  <div class="page-controls">
+    <select id="personal-month-select" class="month-input" aria-label="Select month"></select>
+    <button id="open-recurring-btn" type="button" class="btn btn-secondary">Recurring (0)</button>
+    <a id="export-csv-btn" href="#" class="btn btn-secondary">Export CSV</a>
+    <button id="open-add-expense-btn" type="button" class="btn btn-primary">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Add Expense</span>
+    </button>
+  </div>
+</div>
+
+<!-- Monthly Budget Card -->
+<article class="card card-textured" id="budget-card">
+  <div class="kpi-head">
+    <h3 class="section-title" id="budget-title">Monthly Budget</h3>
+    <button id="edit-budget-btn" type="button" class="btn btn-secondary btn-sm" aria-expanded="false">Set Budget</button>
+  </div>
+
+  <form id="budget-inline-form" class="inline-budget-form form-stack hidden" novalidate>
+    <div id="budget-error" class="alert alert-error hidden" role="alert"></div>
+    <div class="inline-budget-row">
+      <label for="personal-budget-limit" id="personal-budget-label">Monthly Limit:</label>
+      <input id="personal-budget-limit" name="limit" type="text" inputmode="decimal" placeholder="400.00" class="tabular-nums" />
+      <button type="submit" class="btn btn-primary btn-sm" id="save-budget-btn">Save</button>
+      <button type="button" class="btn btn-danger-ghost btn-sm hidden" id="clear-budget-btn">Clear Limit</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="cancel-budget-btn">Cancel</button>
+    </div>
+  </form>
+
+  <div class="kpi-head">
+    <p class="kpi tabular-nums" id="budget-spent-kpi">--</p>
+    <span class="muted tabular-nums hidden" id="budget-summary-text" style="font-weight: 600;"></span>
+  </div>
+
+  <div class="progress-track hidden" id="budget-track" style="height: 12px;">
+    <div class="progress-fill" id="budget-fill"></div>
+  </div>
+
+  <div id="budget-warning-banner" class="alert hidden" role="status">
+    <span class="material-symbols-outlined" aria-hidden="true" id="budget-warning-icon">warning</span>
+    <span id="budget-warning-msg"></span>
+  </div>
+</article>
+
+<!-- Expenses Card -->
+<section class="card card-textured" id="expenses-card">
+  <header class="kpi-head">
+    <h3 class="section-title tabular-nums" id="expenses-title">Expenses (0)</h3>
+    <span class="row-amount tabular-nums" id="expenses-total">Total --</span>
+  </header>
+
+  <div id="expenses-empty" class="empty-state hidden">
+    <p class="row-title" id="expenses-empty-title">No personal expenses recorded yet.</p>
+    <p class="muted" style="margin: 6px 0 16px 0;">Log a coffee, meal, or textbook to start tracking this month.</p>
+    <button type="button" class="btn btn-primary btn-sm" id="expenses-empty-add-btn">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Add Expense</span>
+    </button>
+  </div>
+
+  <div id="expenses-toolbar" class="filter-toolbar hidden">
+    <input id="personal-search-input" type="search" placeholder="Search note or category..." aria-label="Search expenses" />
+    <select id="personal-category-filter" aria-label="Filter by category">
+      <option value="all">All Categories</option>
+    </select>
+    <select id="personal-sort-select" aria-label="Sort expenses">
+      <option value="date_desc">Newest first</option>
+      <option value="amount_desc">Highest amount</option>
+      <option value="amount_asc">Lowest amount</option>
+    </select>
+  </div>
+
+  <div id="expenses-list" class="ledger-divide"></div>
+</section>
+
+<!-- Insights & Charts Card -->
+<section class="card card-textured" id="insights-card">
+  <header class="kpi-head">
+    <h3 class="section-title">Insights &amp; Charts</h3>
+    <div class="pill-row">
+      <button type="button" class="pill-btn active" id="tab-charts-btn" aria-pressed="true">Charts &amp; Mix</button>
+      <button type="button" class="pill-btn" id="tab-advisor-btn" aria-pressed="false">AI Advisor &amp; Pace</button>
+    </div>
+  </header>
+
+  <div id="charts-panel">
+    <div class="grid-2">
+      <article class="card card-textured">
+        <header class="kpi-head">
+          <h3 class="section-title">Spending by Category</h3>
+          <span class="tabular-nums row-amount" id="chart-cat-total">--</span>
+        </header>
+        <div id="chart-cat-empty" class="empty-state hidden">
+          <p class="muted" style="margin: 0;">No category breakdown for this month yet.</p>
+        </div>
+        <div id="chart-cat-split" class="chart-split hidden">
+          <div class="chart-box-doughnut">
+            <canvas id="chart-category" aria-label="Doughnut chart showing personal spending by category"></canvas>
+            <div class="doughnut-center">
+              <span class="doughnut-center-val tabular-nums" id="doughnut-center-val">--</span>
+              <span class="doughnut-center-label">Total</span>
+            </div>
+          </div>
+          <ul id="category-legend" class="ledger-divide" style="list-style: none; padding: 0; margin: 0;"></ul>
+        </div>
+      </article>
+
+      <article class="card card-textured">
+        <header class="kpi-head">
+          <h3 class="section-title">Daily Spending</h3>
+          <span class="badge badge-neutral tabular-nums" id="chart-days-badge">0 days</span>
+        </header>
+        <div id="chart-daily-empty" class="empty-state hidden">
+          <p class="muted" id="chart-daily-empty-text" style="margin: 0;">No daily totals yet.</p>
+        </div>
+        <div id="chart-daily-box" class="chart-box hidden">
+          <canvas id="chart-daily" aria-label="Bar chart showing daily personal spending"></canvas>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <div id="advisor-panel" class="analytics-panel-inner hidden">
+    <header class="kpi-head">
+      <div>
+        <h3 class="section-title">Financial Analytics &amp; AI Insights</h3>
+        <p class="muted" id="advisor-summary" style="margin: 2px 0 0 0; font-size: 0.75rem;"></p>
+      </div>
+      <div class="row-actions">
+        <span class="badge badge-neutral tabular-nums" id="advisor-score-badge">Score --/100</span>
+        <span class="badge badge-neutral" id="advisor-source-badge">Statistical Engine</span>
+      </div>
+    </header>
+
+    <div class="sub-tile-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+      <div class="sub-tile-stack"><p class="sub-tile-label">Health Score</p><p class="sub-tile-val tabular-nums" id="metric-health">--</p></div>
+      <div class="sub-tile-stack"><p class="sub-tile-label">Projected Month-End</p><p class="sub-tile-val tabular-nums" id="metric-projected">--</p></div>
+      <div class="sub-tile-stack"><p class="sub-tile-label">Month-over-Month</p><p class="sub-tile-val tabular-nums" id="metric-mom">--</p></div>
+      <div class="sub-tile-stack"><p class="sub-tile-label">Savings Rate</p><p class="sub-tile-val tabular-nums" id="metric-savings">--</p></div>
+    </div>
+
+    <div id="pace-box" class="chart-box hidden" style="height: 190px;">
+      <canvas id="chart-pace" aria-label="Cumulative spending burn rate versus monthly budget pace"></canvas>
+    </div>
+
+    <ul id="advisor-tips" style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;"></ul>
+    <div id="goal-eta-row" class="row-actions hidden"></div>
+
+    <form id="advisor-form" class="advisor-form" novalidate>
+      <div class="advisor-input-wrap">
+        <input id="ai-advisor-question" type="text" placeholder="Ask advisor (e.g. How can I cut spending this month?)" maxlength="300" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm" id="ask-advisor-btn">Ask Advisor</button>
+    </form>
+
+    <div id="advisor-answer" class="sub-tile-stack hidden"></div>
+  </div>
+</section>
+
+<!-- Templates -->
+<template id="expense-row-tpl">
+  <div class="expense-row">
+    <div class="row-left">
+      <span class="squircle"></span>
+      <div>
+        <p class="row-title"></p>
+        <div class="row-meta">
+          <span class="badge badge-neutral exp-cat"></span>
+          <span class="muted tabular-nums exp-date" style="font-size: 0.75rem;"></span>
+          <span class="muted tabular-nums exp-fx hidden" style="font-size: 0.72rem;"></span>
+        </div>
+      </div>
+    </div>
+    <div class="row-actions">
+      <span class="row-amount tabular-nums exp-amt"></span>
+      <button type="button" class="btn btn-secondary btn-sm exp-edit">Edit</button>
+      <button type="button" class="btn btn-danger-ghost btn-sm exp-del">Delete</button>
+    </div>
+  </div>
+</template>
+
+<template id="expense-modal-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="personal-expense-amount" id="exp-modal-amt-label">Amount</label>
+      <input id="personal-expense-amount" name="amount" type="text" inputmode="decimal" placeholder="14.75" class="tabular-nums" required />
+    </div>
+    <div class="field">
+      <label for="personal-expense-category">Category</label>
+      <select id="personal-expense-category" name="category" required></select>
+    </div>
+    <div class="field">
+      <label for="personal-expense-date">Date</label>
+      <input id="personal-expense-date" name="expense_date" type="date" required />
+    </div>
+    <div class="field">
+      <label for="personal-expense-note">Note (Optional)</label>
+      <input id="personal-expense-note" name="note" type="text" placeholder="Optional note (e.g. Hall lunch)" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Save Expense</button>
+    </div>
+  </form>
+</template>
+
+<template id="recurring-modal-tpl">
+  <div class="form-stack">
+    <div class="field-head">
+      <span class="field-hint" id="rec-subtitle">Templates</span>
+      <button type="button" class="btn btn-primary btn-sm" id="add-recurring-btn">+ Add Recurring</button>
+    </div>
+    <div id="rec-body"></div>
+  </div>
+</template>
+
+<template id="recurring-add-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="rec-title">Bill Title</label>
+      <input id="rec-title" type="text" placeholder="e.g. Hostel Seat Rent" required />
+    </div>
+    <div class="grid-2-tight">
+      <div class="field">
+        <label for="rec-amt" id="rec-amt-label">Amount</label>
+        <input id="rec-amt" type="text" inputmode="decimal" class="tabular-nums" placeholder="3500.00" required />
+      </div>
+      <div class="field">
+        <label for="rec-day">Day of Month (1-31)</label>
+        <input id="rec-day" type="number" min="1" max="31" value="5" required />
+      </div>
+    </div>
+    <div class="field">
+      <label for="rec-cat">Category</label>
+      <select id="rec-cat"></select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Save Recurring Bill</button>
+  </form>
+</template>

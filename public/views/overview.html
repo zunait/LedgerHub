@@ -1,0 +1,164 @@
+<h2 class="sr-only" tabindex="-1">Home Overview</h2>
+
+<!-- 1. Hero Card + 2x2 Summary Bento -->
+<div class="hero-bento-grid">
+  <section class="allowance-card">
+    <svg viewBox="0 0 200 200" aria-hidden="true" class="allowance-art" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M20 145 L62 110 L98 128 L145 70 L185 45"></path>
+      <path d="M20 170 H185 M20 130 H185 M20 90 H185 M60 30 V180 M110 30 V180 M160 30 V180"></path>
+      <circle cx="145" cy="70" r="26"></circle>
+    </svg>
+    <div class="allowance-top">
+      <span class="glass-tag" id="hero-month-tag">Monthly Budget</span>
+      <span class="safe-daily-tag tabular-nums" id="hero-safe-tag">Loading...</span>
+    </div>
+    <div class="hero-balance-block">
+      <div class="hero-figure" id="hero-figure">--</div>
+      <div class="hero-sub tabular-nums" id="hero-sub">Loading your budget summary...</div>
+    </div>
+    <div class="hero-bottom">
+      <div class="hero-track hidden" id="hero-track">
+        <div class="hero-fill" id="hero-fill"></div>
+      </div>
+      <div class="hero-btns">
+        <button type="button" class="btn-hero-white" id="hero-add-btn">+ Add Expense</button>
+        <button type="button" class="btn-hero-ghost" id="hero-budget-btn">Set Budget</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="summary-bento">
+    <button type="button" class="bento-stat j-indigo clickable-card" data-nav="groups">
+      <div class="bento-stat-head">
+        <span class="frosted-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span>
+        <span class="tag t-mint" id="stat-groups-tag">0 groups</span>
+      </div>
+      <div class="bento-stat-body">
+        <div class="bento-stat-label">Groups Net</div>
+        <div class="bento-stat-val" id="stat-groups-val">--</div>
+        <div class="bento-stat-sub" id="stat-groups-sub">Loading...</div>
+      </div>
+    </button>
+
+    <button type="button" class="bento-stat j-amber clickable-card" data-nav="loans">
+      <div class="bento-stat-head">
+        <span class="frosted-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+        <span class="tag t-mint" id="stat-loans-tag">0 active</span>
+      </div>
+      <div class="bento-stat-body">
+        <div class="bento-stat-label">Friend IOUs</div>
+        <div class="bento-stat-val" id="stat-loans-val">--</div>
+        <div class="bento-stat-sub" id="stat-loans-sub">Loading...</div>
+      </div>
+    </button>
+
+    <button type="button" class="bento-stat j-berry clickable-card" id="stat-goal-card">
+      <div class="bento-stat-head">
+        <span class="frosted-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></span>
+        <span class="tag t-indigo" id="stat-goal-tag">New</span>
+      </div>
+      <div class="bento-stat-body">
+        <div class="bento-stat-label" id="stat-goal-label">Savings Goal</div>
+        <div class="bento-stat-val" id="stat-goal-val">--</div>
+        <div class="bento-stat-sub tabular-nums" id="stat-goal-sub">Tap to set a goal</div>
+      </div>
+    </button>
+
+    <button type="button" class="bento-stat j-teal clickable-card" data-nav="personal">
+      <div class="bento-stat-head">
+        <span class="frosted-badge"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12 16 8"/><path d="M12 7v1"/></svg></span>
+        <span class="tag t-amber" id="stat-pace-tag">Unset</span>
+      </div>
+      <div class="bento-stat-body">
+        <div class="bento-stat-label">Monthly Pace</div>
+        <div class="bento-stat-val" id="stat-pace-val">--</div>
+        <div class="bento-stat-sub" id="stat-pace-sub">Days left</div>
+      </div>
+    </button>
+  </div>
+</div>
+
+<!-- 3. First-time User Onboarding Guide -->
+<section id="empty-guide" class="empty-guide hidden">
+  <div class="sec-head">
+    <div>
+      <h2 class="sec-title">Start in 3 simple steps</h2>
+      <p class="sec-sub">Set your monthly limit, log spending, or create a group.</p>
+    </div>
+    <button type="button" class="chip-btn main" id="guide-budget-btn">Set Monthly Budget</button>
+  </div>
+  <div class="guide-grid">
+    <div class="guide-step"><span class="guide-num">STEP 1</span><strong>Set monthly budget</strong><span class="item-sub">Get safe daily spend limits.</span></div>
+    <div class="guide-step"><span class="guide-num">STEP 2</span><strong>Log expenses &amp; goals</strong><span class="item-sub">Track purchases and savings.</span></div>
+    <div class="guide-step"><span class="guide-num">STEP 3</span><strong>Split &amp; track IOUs</strong><span class="item-sub">Keep roommate balances fair.</span></div>
+  </div>
+</section>
+
+<!-- 4. Needs Your Action -->
+<section id="needs-action-section" class="hidden">
+  <div class="sec-head">
+    <div>
+      <h2 class="sec-title">Needs Your Action</h2>
+      <p class="sec-sub">Approve shared bills and settle loans</p>
+    </div>
+    <span class="pill-count tabular-nums" id="pending-count">0 waiting</span>
+  </div>
+  <div class="h-scroll" id="pending-list"></div>
+</section>
+
+<!-- 5. Lower Split -->
+<div class="desk-split">
+  <section>
+    <div class="sec-head">
+      <h2 class="sec-title">Upcoming &amp; Goals</h2>
+      <button type="button" class="pill-count" data-nav="more">Manage</button>
+    </div>
+    <div class="stack-cards" id="upcoming-list"></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2 class="sec-title">Recent Activity</h2>
+      <button type="button" class="pill-count tabular-nums" id="recent-spent-pill" data-nav="personal">Spent</button>
+    </div>
+    <div class="stack-cards" id="recent-list"></div>
+  </section>
+</div>
+
+<!-- Templates -->
+<template id="pending-card-tpl">
+  <article class="pending-card">
+    <div class="p-head">
+      <span class="p-dot teal"></span>
+      <div>
+        <div class="p-title"></div>
+        <div class="p-meta"></div>
+      </div>
+    </div>
+    <div class="p-actions"></div>
+  </article>
+</template>
+
+<template id="item-card-tpl">
+  <article class="item-card">
+    <span class="squircle sq-mint"></span>
+    <div class="item-body">
+      <div class="item-title"></div>
+      <div class="item-sub"></div>
+      <div class="item-tags"></div>
+    </div>
+    <div class="item-amt"></div>
+  </article>
+</template>
+
+<template id="home-budget-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="home-budget-limit">Monthly Limit</label>
+      <input id="home-budget-limit" type="text" inputmode="decimal" class="tabular-nums" placeholder="12000.00" required />
+      <span class="field-hint">Includes 80% warning and 100% over-limit alerts.</span>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Save Monthly Budget</button>
+  </form>
+</template>

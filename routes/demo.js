@@ -9,6 +9,12 @@ const { recordAuditLog } = require('../services/audit');
 const router = express.Router();
 
 router.use(requireAuth);
+router.use((req, res, next) => {
+  if (!req.user?.is_admin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  return next();
+});
 
 function resolveMonth(rawMonth, timezone = 'UTC') {
   return resolveMonthQuery(rawMonth, timezone).month;

@@ -1,0 +1,151 @@
+<div class="dashboard-header">
+  <div>
+    <h2 class="page-title" tabindex="-1">Informal Loans</h2>
+    <p class="page-subtitle">Track money lent to or borrowed from friends with due dates.</p>
+  </div>
+  <button id="log-loan-btn" type="button" class="btn btn-primary">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+    <span>Log Loan</span>
+  </button>
+</div>
+
+<div class="kpi-grid-3">
+  <article class="card card-textured kpi-card">
+    <div class="kpi-card-top">
+      <h3 class="kpi-title">Active Loans</h3>
+      <p class="kpi tabular-nums" id="loans-active-kpi">0</p>
+      <p class="muted" style="margin: 0; font-size: 0.75rem;">Pending or overdue</p>
+    </div>
+  </article>
+
+  <article class="card card-textured kpi-card">
+    <div class="kpi-card-top">
+      <h3 class="kpi-title">Overdue</h3>
+      <p class="kpi tabular-nums" id="loans-overdue-kpi">0</p>
+      <p class="muted" id="loans-overdue-sub" style="margin: 0; font-size: 0.75rem;">All on schedule</p>
+    </div>
+  </article>
+
+  <article class="card card-textured kpi-card">
+    <div class="kpi-card-top">
+      <h3 class="kpi-title">Net Position</h3>
+      <p class="kpi tabular-nums" id="loans-net-kpi">--</p>
+    </div>
+    <div class="sub-tile-grid">
+      <div class="sub-tile-stack">
+        <p class="sub-tile-label">Lent</p>
+        <p class="sub-tile-val tabular-nums" id="loans-lent-sub">--</p>
+      </div>
+      <div class="sub-tile-stack">
+        <p class="sub-tile-label">Borrowed</p>
+        <p class="sub-tile-val tabular-nums" id="loans-borrowed-sub">--</p>
+      </div>
+    </div>
+  </article>
+</div>
+
+<section class="card card-textured">
+  <div class="kpi-head">
+    <div class="pill-row">
+      <button type="button" class="pill-btn active" data-loan-filter="all" aria-pressed="true">All (0)</button>
+      <button type="button" class="pill-btn" data-loan-filter="active" aria-pressed="false">Active (0)</button>
+      <button type="button" class="pill-btn" data-loan-filter="overdue" aria-pressed="false">Overdue (0)</button>
+      <button type="button" class="pill-btn" data-loan-filter="repaid" aria-pressed="false">Repaid (0)</button>
+    </div>
+    <input id="loans-search-input" type="search" placeholder="Search friend or note..." aria-label="Search loans" style="max-width: 240px;" />
+  </div>
+
+  <div id="loans-empty" class="empty-state hidden">
+    <h3 class="section-title" style="margin-bottom: 6px;">No informal loans yet</h3>
+    <p class="muted" style="margin: 0 0 18px 0;">Log money you lent to or borrowed from friends to keep due dates top of mind.</p>
+    <button id="empty-log-loan-btn" type="button" class="btn btn-primary">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Log Loan</span>
+    </button>
+  </div>
+
+  <div id="loans-filtered-empty" class="empty-state hidden">
+    <p class="muted" id="loans-filtered-empty-text" style="margin: 0;">No loans match.</p>
+  </div>
+
+  <div id="loans-list" class="ledger-divide"></div>
+</section>
+
+<!-- Templates -->
+<template id="loan-row-tpl">
+  <article class="loan-row">
+    <div class="row-left">
+      <span class="icon-tile"><span class="material-symbols-outlined loan-dir-icon" aria-hidden="true"></span></span>
+      <div>
+        <div class="row-actions" style="gap: 8px;">
+          <span class="row-title loan-title"></span>
+          <span class="badge loan-badge"></span>
+        </div>
+        <p class="muted loan-detail" style="margin: 3px 0 0 0; font-size: 0.75rem;"></p>
+      </div>
+    </div>
+    <div class="row-actions">
+      <span class="row-amount tabular-nums loan-amt"></span>
+      <button type="button" class="btn btn-soft btn-sm loan-repay hidden">Mark repaid</button>
+      <button type="button" class="btn btn-secondary btn-sm loan-edit">Edit</button>
+      <button type="button" class="btn btn-danger-ghost btn-sm loan-del">Remove</button>
+    </div>
+  </article>
+</template>
+
+<template id="loan-form-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label>Type</label>
+      <div class="segmented tab-row">
+        <label class="tab-btn active" id="loan-dir-lent-lbl"><input type="radio" name="direction" value="lent" checked style="position: absolute; opacity: 0; pointer-events: none;" />I Lent</label>
+        <label class="tab-btn" id="loan-dir-borrowed-lbl"><input type="radio" name="direction" value="borrowed" style="position: absolute; opacity: 0; pointer-events: none;" />I Borrowed</label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="loan-friend-name">Friend's Name</label>
+      <input id="loan-friend-name" name="counterparty_name" type="text" placeholder="e.g. Jordan" required maxlength="80" />
+    </div>
+    <div class="grid-2-tight">
+      <div class="field">
+        <label for="loan-amount" id="loan-amt-label">Amount</label>
+        <input id="loan-amount" name="amount" type="text" class="tabular-nums" placeholder="0.00" required inputmode="decimal" />
+      </div>
+      <div class="field">
+        <label for="loan-due-date">Due Date</label>
+        <input id="loan-due-date" name="due_date" type="date" required />
+      </div>
+    </div>
+    <div class="field">
+      <label for="loan-note">Note (Optional)</label>
+      <input id="loan-note" name="note" type="text" placeholder="Optional note (e.g. Coffee &amp; printing)" maxlength="160" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Save Loan</button>
+    </div>
+  </form>
+</template>
+
+<template id="loan-payment-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <p class="muted tabular-nums" id="loan-pay-remaining" style="margin: 0; font-size: 0.8125rem;"></p>
+    <div class="field">
+      <label for="loan-pay-amount" id="loan-pay-amt-label">Payment Amount</label>
+      <input id="loan-pay-amount" type="text" class="tabular-nums" placeholder="0.00" required inputmode="decimal" />
+    </div>
+    <div class="field">
+      <label for="loan-pay-note">Note (Optional)</label>
+      <input id="loan-pay-note" type="text" placeholder="Optional note (e.g. Partial cash)" maxlength="140" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Record Payment</button>
+    </div>
+    <div id="loan-pay-history" class="drawer-section">
+      <p class="muted" style="margin: 0; font-size: 0.75rem;">Loading payment history...</p>
+    </div>
+  </form>
+</template>

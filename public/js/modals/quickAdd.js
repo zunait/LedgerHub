@@ -236,7 +236,7 @@
             el(
               'div',
               { className: 'field' },
-              el('div', { className: 'row-between' }, el('label', { htmlFor: 'qa-goal-new-title', textContent: 'Goal Name' }), backBtn),
+              el('div', { className: 'field-head' }, el('label', { htmlFor: 'qa-goal-new-title', textContent: 'Goal Name' }), backBtn),
               titleInput
             ),
             el(
@@ -326,7 +326,7 @@
           el(
             'div',
             { className: 'field' },
-            el('div', { className: 'row-between' }, el('label', { htmlFor: 'qa-goal-select', textContent: 'Savings Goal' }), newBtn),
+            el('div', { className: 'field-head' }, el('label', { htmlFor: 'qa-goal-select', textContent: 'Savings Goal' }), newBtn),
             goalSelect
           ),
           el(
@@ -430,7 +430,7 @@
       const totalInput = el('input', { id: 'qa-split-total', type: 'text', inputmode: 'decimal', placeholder: '360.00', className: 'tabular-nums', required: true });
       const dateInput = el('input', { id: 'qa-split-date', type: 'date', value: getTodayDate(), required: true });
       const paidBySelect = el('select', { id: 'qa-split-payer' });
-      const membersChecklist = el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } });
+      const membersChecklist = el('div', { className: 'split-checklist-wrap' });
       let selectedMemberCheckboxes = [];
       const saveBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block', textContent: 'Split Equally & Send' });
 
@@ -498,7 +498,7 @@
         el(
           'div',
           { className: 'field' },
-          el('div', { className: 'row-between' }, el('label', { htmlFor: 'qa-split-group', textContent: 'Group' }), openFullBtn),
+          el('div', { className: 'field-head' }, el('label', { htmlFor: 'qa-split-group', textContent: 'Group' }), openFullBtn),
           groupSelect
         ),
         el('div', { className: 'field' }, el('label', { htmlFor: 'qa-split-desc', textContent: 'Bill Description' }), descInput),

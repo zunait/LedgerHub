@@ -9,30 +9,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=20261212-ref1" />
+  <link rel="stylesheet" href="/css/base.css?v=20261212-v8" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261212-v8" />
+  <link rel="stylesheet" href="/css/cards.css?v=20261212-v8" />
+  <link rel="stylesheet" href="/css/overview.css?v=20261212-v8" />
+  <link rel="stylesheet" href="/css/modals.css?v=20261212-v8" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
-  <script src="/js/utils.js?v=20261212-ref1" defer></script>
-  <script src="/js/api.js?v=20261212-ref1" defer></script>
-  <script src="/js/modals/quickAdd.js?v=20261212-ref1" defer></script>
-  <script src="/js/modals/accountAndAlerts.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/overview.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/personalModals.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/personalCharts.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/personal.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/groupsModals.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/groups.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/loansModals.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/loans.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/moreModals.js?v=20261212-ref1" defer></script>
-  <script src="/js/views/more.js?v=20261212-ref1" defer></script>
-  <script src="/js/app.js?v=20261212-ref1" defer></script>
+  <script src="/js/utils.js?v=20261212-v8" defer></script>
+  <script src="/js/api.js?v=20261212-v8" defer></script>
+  <script src="/js/modals/quickAdd.js?v=20261212-v8" defer></script>
+  <script src="/js/overview.js?v=20261212-v8" defer></script>
+  <script src="/js/personalCharts.js?v=20261212-v8" defer></script>
+  <script src="/js/personal.js?v=20261212-v8" defer></script>
+  <script src="/js/groups.js?v=20261212-v8" defer></script>
+  <script src="/js/loans.js?v=20261212-v8" defer></script>
+  <script src="/js/more.js?v=20261212-v8" defer></script>
+  <script src="/js/common.js?v=20261212-v8" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class="canvas-texture" aria-hidden="true"></div>
 
   <div class="app-shell-wrap">
-    <!-- Top Header: Profile/Brand Left | Actions Right (attached to canvas background, scrolls naturally) -->
     <header class="top-bar">
       <a href="#overview" class="profile-wrap brand-profile-link" id="header-brand-link">
         <div class="avatar-ring" id="header-avatar">L</div>
@@ -53,7 +51,6 @@
       </div>
     </header>
 
-    <!-- Desktop Fixed Top Pill Bar (always fixed cleanly at top, solid surface, zero snap) -->
     <nav class="app-nav top-pill-nav" aria-label="Primary desktop navigation">
       <button type="button" class="top-tab active" data-view="overview" aria-current="page">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -78,10 +75,7 @@
     </nav>
 
     <main id="main-content" class="main-content" tabindex="-1">
-      <!-- =================================================================
-           AUTHENTICATION SCREEN (Visible before user logs in)
-           Controlled by public/js/app.js + public/js/modals/accountAndAlerts.js
-           ================================================================= -->
+      <!-- Authentication View (Shown when logged out) -->
       <section id="auth-view" class="auth-shell" aria-label="Account access">
         <div class="auth-intro">
           <span class="auth-kicker">Student Money, Simplified</span>
@@ -110,8 +104,8 @@
               </div>
             </div>
             <button type="submit" class="btn btn-primary btn-block">Log In</button>
-            <div style="text-align: center; margin-top: 4px;">
-              <button id="forgot-password-btn" type="button" class="btn btn-ghost btn-sm" style="color: var(--ink-sub);">Forgot password?</button>
+            <div class="auth-forgot-wrap">
+              <button id="forgot-password-btn" type="button" class="btn btn-ghost btn-sm">Forgot password?</button>
             </div>
           </form>
 
@@ -137,30 +131,20 @@
         </div>
       </section>
 
-      <!-- =================================================================
-           MAIN SPA WORKSPACE (5 tab containers populated safely by JS views)
-           app.js shows the active tab container and hides the other four.
-           ================================================================= -->
+      <!-- Workspace Containers: HTML loaded cleanly from public/views/*.html -->
       <section id="app-shell" class="app-shell hidden" aria-label="LedgerHub Workspace">
-        <!-- Home tab: rendered by public/js/views/overview.js -->
         <div id="view-overview" class="app-view" data-view-panel="overview"></div>
-        <!-- Spending tab: rendered by public/js/views/personal.js + personalCharts.js -->
         <div id="view-personal" class="app-view hidden" data-view-panel="personal"></div>
-        <!-- Groups tab: rendered by public/js/views/groups.js -->
         <div id="view-groups" class="app-view hidden" data-view-panel="groups"></div>
-        <!-- Loans tab: rendered by public/js/views/loans.js -->
         <div id="view-loans" class="app-view hidden" data-view-panel="loans"></div>
-        <!-- More tab: rendered by public/js/views/more.js -->
         <div id="view-more" class="app-view hidden" data-view-panel="more"></div>
       </section>
     </main>
 
-    <!-- Mobile Thumb-Zone Quick Add FAB -->
     <button id="fab-add" type="button" class="fab-circle" aria-label="Quick add">
       <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
     </button>
 
-    <!-- Mobile Bottom Floating Pill Dock -->
     <nav class="app-nav mobile-pill-dock" aria-label="Mobile navigation">
       <button type="button" class="dock-tab active" data-view="overview" aria-current="page">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -185,18 +169,40 @@
     </nav>
   </div>
 
-  <!-- Shared Native <dialog> Popup Container (opened via LedgerUtils.openDialog) -->
-  <dialog id="app-dialog" class="app-dialog" closedby="any" aria-labelledby="app-dialog-title">
+  <!-- Password Recovery Template -->
+  <template id="forgot-pw-tpl">
+    <form class="form-stack" novalidate>
+      <div class="alert alert-error hidden" role="alert"></div>
+      <div class="alert alert-success hidden" role="status"></div>
+      <div class="field">
+        <label for="fp-email">Account Email</label>
+        <input id="fp-email" type="email" required placeholder="alex.rivera@university.edu" />
+      </div>
+      <div>
+        <button id="fp-request-btn" type="button" class="btn btn-secondary btn-sm">Request Reset Token</button>
+      </div>
+      <div class="field">
+        <label for="fp-token">Reset Token</label>
+        <input id="fp-token" type="text" placeholder="Paste reset token from your email" />
+      </div>
+      <div class="field">
+        <label for="fp-new-pw">New Password</label>
+        <input id="fp-new-pw" type="password" minlength="8" placeholder="Minimum 8 characters" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Reset Password</button>
+    </form>
+  </template>
+
+  <dialog id="app-dialog" class="app-dialog" aria-labelledby="app-dialog-title">
     <div class="dialog-panel">
       <div class="dialog-header">
         <h2 id="app-dialog-title" class="dialog-title"></h2>
-        <button id="app-dialog-close" type="button" class="modal-x" aria-label="Close dialog">✕</button>
+        <button id="app-dialog-close" type="button" class="modal-x" aria-label="Close dialog">&times;</button>
       </div>
       <div id="app-dialog-body" class="dialog-body"></div>
     </div>
   </dialog>
 
-  <!-- Ephemeral Toast Notifications (rendered via LedgerUtils.announce) -->
-  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>

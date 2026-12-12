@@ -3,58 +3,16 @@
  * Strictly avoids innerHTML to keep all rendering XSS-safe.
  */
 (function () {
-  const CURRENCY_STORAGE_KEY = 'ledgerhub_currency';
   const CURRENCIES = [
-    { code: 'USD', symbol: '$', label: 'US Dollar', locale: 'en-US' },
     { code: 'BDT', symbol: '৳', label: 'Bangladeshi Taka', locale: 'en-US' },
-    { code: 'EUR', symbol: '€', label: 'Euro', locale: 'en-IE' },
-    { code: 'GBP', symbol: '£', label: 'British Pound', locale: 'en-GB' },
-    { code: 'INR', symbol: '₹', label: 'Indian Rupee', locale: 'en-IN' },
-    { code: 'PKR', symbol: 'Rs', label: 'Pakistani Rupee', locale: 'en-PK' },
-    { code: 'CAD', symbol: 'CA$', label: 'Canadian Dollar', locale: 'en-CA' },
-    { code: 'AUD', symbol: 'A$', label: 'Australian Dollar', locale: 'en-AU' },
-    { code: 'SGD', symbol: 'S$', label: 'Singapore Dollar', locale: 'en-SG' },
-    { code: 'MYR', symbol: 'RM', label: 'Malaysian Ringgit', locale: 'en-MY' },
-    { code: 'AED', symbol: 'AED', label: 'UAE Dirham', locale: 'en-AE' },
-    { code: 'SAR', symbol: 'SAR', label: 'Saudi Riyal', locale: 'en-SA' },
   ];
 
-  const CURRENCY_MAP = new Map(CURRENCIES.map((c) => [c.code, c]));
-
-  function readStoredCurrency() {
-    try {
-      const saved = window.localStorage.getItem(CURRENCY_STORAGE_KEY);
-      if (saved && CURRENCY_MAP.has(saved.toUpperCase())) {
-        return saved.toUpperCase();
-      }
-    } catch {
-      // Ignore storage restrictions.
-    }
-    return 'USD';
+  let activeCurrencyCode = 'BDT';
+  try {
+    window.localStorage.removeItem('ledgerhub_currency');
+  } catch {
+    // Ignore storage restrictions.
   }
-
-  let activeCurrencyCode = readStoredCurrency();
-
-  function buildFormatter(meta) {
-    try {
-      return new Intl.NumberFormat(meta.locale, {
-        style: 'currency',
-        currency: meta.code,
-        currencyDisplay: 'narrowSymbol',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-    } catch {
-      return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: meta.code,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-    }
-  }
-
-  let currencyFormatter = buildFormatter(CURRENCY_MAP.get(activeCurrencyCode));
 
   function getSupportedCurrencies() {
     return CURRENCIES.map((c) => ({ ...c }));
@@ -64,22 +22,13 @@
     return activeCurrencyCode;
   }
 
-  function getCurrencySymbol(code = activeCurrencyCode) {
-    const meta = CURRENCY_MAP.get(String(code || '').toUpperCase());
-    return meta ? meta.symbol : '$';
+  function getCurrencySymbol() {
+    return '৳';
   }
 
-  function setCurrency(code) {
-    const upper = typeof code === 'string' ? code.trim().toUpperCase() : '';
-    const meta = CURRENCY_MAP.get(upper) || CURRENCY_MAP.get('USD');
-    activeCurrencyCode = meta.code;
-    currencyFormatter = buildFormatter(meta);
-    try {
-      window.localStorage.setItem(CURRENCY_STORAGE_KEY, meta.code);
-    } catch {
-      // Ignore storage restrictions.
-    }
-    return meta.code;
+  function setCurrency() {
+    activeCurrencyCode = 'BDT';
+    return 'BDT';
   }
 
   const BOOLEAN_PROPS = new Set([
@@ -292,12 +241,11 @@
 
   function formatCents(cents) {
     const numeric = Number(cents);
-    if (!Number.isFinite(numeric)) {
-      return currencyFormatter.format(0);
-    }
-    const rounded = Math.round(numeric);
-    const normalized = rounded === 0 ? 0 : rounded;
-    return currencyFormatter.format(normalized / 100);
+    const safe = Number.isFinite(numeric) ? Math.round(numeric) : 0;
+    const abs = Math.abs(safe);
+    const whole = Math.floor(abs / 100).toLocaleString('en-US');
+    const frac = String(abs % 100).padStart(2, '0');
+    return `${safe < 0 ? '-' : ''}৳${whole}.${frac}`;
   }
 
   function formatSignedCents(cents) {
@@ -389,6 +337,29 @@
 
   function getCurrentMonth() {
     return getTodayDate().slice(0, 7);
+  }
+
+  function populateMonthSelect(selectEl, selectedMonth) {
+    if (!selectEl) return;
+    const anchor = /^\d{4}-\d{2}$/.test(selectedMonth || '') ? selectedMonth : getCurrentMonth();
+    const fmt = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+    if (selectEl.options.length === 0) {
+      const [baseY, baseM] = getCurrentMonth().split('-').map(Number);
+      for (let offset = 6; offset >= -24; offset--) {
+        const d = new Date(Date.UTC(baseY, baseM - 1 + offset, 1));
+        const val = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+        selectEl.appendChild(el('option', { value: val, textContent: fmt.format(d) }));
+      }
+    }
+
+    if (!Array.from(selectEl.options).some((opt) => opt.value === anchor)) {
+      const [y, m] = anchor.split('-').map(Number);
+      const label = fmt.format(new Date(Date.UTC(y, m - 1, 1)));
+      selectEl.prepend(el('option', { value: anchor, textContent: label }));
+    }
+
+    selectEl.value = anchor;
   }
 
   function isPlainObject(val) {
@@ -520,6 +491,25 @@
     return node;
   }
 
+  function makeToastIcon(kind) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute(
+      'd',
+      kind === 'error' || kind === 'warning' ? 'M12 8v5M12 16.5h.01' : 'M5 13l4 4L19 7'
+    );
+    svg.appendChild(path);
+    return el('span', { className: 'toast-badge', 'aria-hidden': 'true' }, svg);
+  }
+
   function announce(message, kind = 'info') {
     const region = document.getElementById('toast-region');
     if (!region || !message) {
@@ -530,26 +520,62 @@
       ? kind
       : 'info';
 
-    while (region.firstElementChild) {
-      region.firstElementChild.remove();
-    }
+    region.replaceChildren();
 
     const toast = el(
       'div',
-      { className: `toast toast-${safeKind}` },
+      {
+        className: `toast toast-${safeKind}`,
+        role: 'status',
+        title: 'Tap or swipe up to dismiss',
+      },
+      makeToastIcon(safeKind),
       el('span', { className: 'toast-message' }, String(message))
     );
 
-    region.appendChild(toast);
+    let closed = false;
+    let startY = 0;
+    let deltaY = 0;
+    let timerId = 0;
 
-    window.setTimeout(() => {
+    function dismissToast() {
+      if (closed) return;
+      closed = true;
+      window.clearTimeout(timerId);
       toast.classList.add('toast-leaving');
       window.setTimeout(() => {
-        if (toast.parentNode) {
-          toast.remove();
-        }
-      }, 200);
-    }, 3000);
+        if (toast.parentNode) toast.remove();
+      }, 220);
+    }
+
+    toast.addEventListener('click', dismissToast);
+    toast.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      if (e.touches && e.touches.length === 1) {
+        startY = e.touches[0].clientY;
+        deltaY = 0;
+      }
+    }, { passive: true });
+    toast.addEventListener('touchmove', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      deltaY = e.touches[0].clientY - startY;
+      if (deltaY < 0) {
+        toast.style.transform = `translateY(${Math.max(-36, deltaY)}px)`;
+        toast.style.opacity = String(Math.max(0.35, 1 + deltaY / 50));
+      }
+    }, { passive: true });
+    toast.addEventListener('touchend', (e) => {
+      e.stopPropagation();
+      if (deltaY <= -16) {
+        dismissToast();
+      } else {
+        toast.style.transform = '';
+        toast.style.opacity = '';
+      }
+    }, { passive: true });
+
+    region.appendChild(toast);
+    timerId = window.setTimeout(dismissToast, safeKind === 'error' ? 3200 : 2400);
   }
 
   function ensureDialogWired() {
@@ -654,6 +680,65 @@
     }
   }
 
+  /**
+   * Opens a confirmation dialog before running a destructive action.
+   */
+  function confirmDialog({
+    title = 'Confirm action',
+    message = 'Are you sure you want to continue?',
+    confirmLabel = 'Delete',
+    confirmBusyLabel = 'Deleting...',
+    onConfirm,
+  }) {
+    const errorBox = el('div', { className: 'alert alert-error hidden', role: 'alert' });
+    const cancelBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-secondary',
+      textContent: 'Cancel',
+      onClick: () => closeDialog(),
+    });
+    const confirmBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-danger-ghost',
+      textContent: confirmLabel,
+      onClick: async () => {
+        setFormError(errorBox, '');
+        cancelBtn.disabled = true;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = confirmBusyLabel;
+        try {
+          if (typeof onConfirm === 'function') {
+            await onConfirm();
+          }
+          closeDialog();
+        } catch (err) {
+          setFormError(errorBox, err?.message || 'Action failed.');
+          cancelBtn.disabled = false;
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = confirmLabel;
+        }
+      },
+    });
+
+    const content = el(
+      'div',
+      { className: 'form-stack' },
+      errorBox,
+      el('p', { className: 'muted', style: 'margin: 0; line-height: 1.5;', textContent: message }),
+      el('div', { className: 'modal-actions' }, cancelBtn, confirmBtn)
+    );
+    openDialog(title, content);
+    cancelBtn.focus();
+  }
+
+  function cloneTemplate(templateId) {
+    const tpl = document.getElementById(templateId);
+    if (!tpl || !tpl.content || !tpl.content.firstElementChild) {
+      throw new Error(`Missing HTML template: #${templateId}`);
+    }
+    return tpl.content.firstElementChild.cloneNode(true);
+  }
+
   const EXPENSE_CATEGORIES = [
     'Food & Dining',
     'Coffee & Snacks',
@@ -669,6 +754,7 @@
   window.LedgerViews = window.LedgerViews || {};
   window.LedgerUtils = {
     EXPENSE_CATEGORIES,
+    cloneTemplate,
     formatCents,
     formatSignedCents,
     formatOpticalCents,
@@ -681,6 +767,7 @@
     getTimeZone,
     getTodayDate,
     getCurrentMonth,
+    populateMonthSelect,
     formatShortDate,
     el,
     makeIcon,
@@ -693,5 +780,6 @@
     announce,
     openDialog,
     closeDialog,
+    confirmDialog,
   };
 })();

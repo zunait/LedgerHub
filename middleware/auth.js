@@ -25,6 +25,16 @@ function parseCookies(cookieHeader = '') {
   return cookies;
 }
 
+function isAdminUser(row) {
+  if (!row) return false;
+  if (Boolean(row.is_admin)) return true;
+  const adminList = String(process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return adminList.includes(String(row.email || '').trim().toLowerCase());
+}
+
 /**
  * Loads an active session row for the current request, backfilling a CSRF token if needed.
  */
@@ -36,7 +46,7 @@ function loadActiveSession(req) {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.currency, u.timezone, u.email_verified_at,
+      `SELECT u.id, u.name, u.email, u.currency, u.timezone, u.email_verified_at, u.is_admin,
               s.expires_at, s.csrf_token, s.last_seen_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
@@ -74,6 +84,7 @@ function loadActiveSession(req) {
       timezone: normalizeTimeZone(row.timezone),
       email_verified: Boolean(row.email_verified_at),
       email_verified_at: row.email_verified_at || null,
+      is_admin: isAdminUser(row),
     },
   };
 }
@@ -100,6 +111,7 @@ function requireAuth(req, res, next) {
 module.exports = {
   SESSION_COOKIE,
   parseCookies,
+  isAdminUser,
   loadActiveSession,
   requireAuth,
 };

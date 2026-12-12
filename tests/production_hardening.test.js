@@ -49,7 +49,7 @@ test('migrations, security headers, request IDs, and health probes work', async 
   const migrations = db.prepare('SELECT id FROM schema_migrations ORDER BY id ASC').all();
   assert.deepEqual(
     migrations.map((m) => m.id),
-    ['001_initial_schema.sql', '002_production_hardening.sql']
+    ['001_initial_schema.sql', '002_production_hardening.sql', '003_admin_role.sql']
   );
 
   const live = await fetch(`${baseUrl}/api/health/live`);
@@ -63,7 +63,7 @@ test('migrations, security headers, request IDs, and health probes work', async 
   assert.equal(ready.status, 200);
   const readyJson = await ready.json();
   assert.equal(readyJson.status, 'ready');
-  assert.equal(readyJson.latestMigration, '002_production_hardening.sql');
+  assert.equal(readyJson.latestMigration, '003_admin_role.sql');
 });
 
 test('CSRF enforcement rejects missing or mismatched X-CSRF-Token on mutations', async () => {

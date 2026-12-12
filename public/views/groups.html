@@ -1,0 +1,207 @@
+<div class="dashboard-header">
+  <div class="page-controls">
+    <h2 class="page-title" style="margin: 0;" tabindex="-1">Groups</h2>
+    <div id="groups-pill-row" class="pill-row hidden"></div>
+    <select id="group-selector-dropdown" class="currency-select hidden" aria-label="Select group" style="min-width: 200px; max-width: 320px; min-height: 38px; padding: 6px 40px 6px 12px;"></select>
+  </div>
+  <div class="page-controls">
+    <button id="join-group-btn" type="button" class="btn btn-secondary">Join by Code</button>
+    <button id="new-group-btn" type="button" class="btn btn-primary">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>New Group</span>
+    </button>
+  </div>
+</div>
+
+<!-- Empty State -->
+<section id="groups-empty" class="card empty-state hidden" style="max-width: 520px; margin: 12px auto;">
+  <h3 class="section-title" style="margin-bottom: 8px;">No groups yet</h3>
+  <p class="muted" style="margin: 0 0 20px 0;">Create a group for roommates or trips, or join an existing one with an invite code.</p>
+  <div class="row-actions" style="justify-content: center;">
+    <button id="empty-new-group-btn" type="button" class="btn btn-primary">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>New Group</span>
+    </button>
+    <button id="empty-join-group-btn" type="button" class="btn btn-secondary">Join by Code</button>
+  </div>
+</section>
+
+<!-- Workspace -->
+<div id="groups-workspace" class="app-view hidden">
+  <div class="grid-2">
+    <article id="who-pays-whom-card" class="card card-textured" style="justify-content: space-between; height: 100%;">
+      <div class="form-stack">
+        <header>
+          <h3 class="section-title">Who Pays Whom</h3>
+          <p class="muted" style="margin: 2px 0 0 0; font-size: 0.75rem;">Calculated automatically from approved bills. Click Mark Paid after money is sent.</p>
+        </header>
+        <div id="transfers-settled-banner" class="alert alert-success hidden">
+          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+          <span>Everyone is settled up!</span>
+        </div>
+        <div id="transfers-list" class="form-stack"></div>
+      </div>
+
+      <details class="drawer-section">
+        <summary id="settlement-history-summary" class="drawer-summary">Settlement History (0)</summary>
+        <p id="settlement-history-empty" class="muted" style="margin: 8px 0 0 0; font-size: 0.8125rem;">No settlements recorded yet.</p>
+        <div id="settlement-history-list" class="form-stack hidden" style="margin-top: 8px;"></div>
+      </details>
+    </article>
+
+    <article id="group-summary-card" class="card card-textured" style="height: 100%;">
+      <header class="kpi-head">
+        <div>
+          <h3 class="section-title" id="group-summary-name">Group</h3>
+          <p class="muted" id="group-summary-count" style="margin: 2px 0 0 0; font-size: 0.75rem;">0 members</p>
+        </div>
+        <button id="invite-code-btn" type="button" class="invite-btn" aria-label="Copy group invite code">
+          <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+          <span id="invite-code-text">------</span>
+        </button>
+      </header>
+
+      <div id="members-list" class="ledger-divide"></div>
+
+      <div class="row-actions" style="margin-top: auto; padding-top: 6px;">
+        <button id="add-friend-btn" type="button" class="btn btn-soft btn-sm">+ Add Friend</button>
+        <button id="rotate-code-btn" type="button" class="btn btn-secondary btn-sm hidden">Rotate Code</button>
+        <button id="leave-group-btn" type="button" class="btn btn-danger-ghost btn-sm">Leave Group</button>
+      </div>
+    </article>
+  </div>
+
+  <section class="card card-textured" id="shared-bills-card">
+    <header class="kpi-head">
+      <div>
+        <h3 class="section-title">Shared Bills</h3>
+        <p class="muted" style="margin: 2px 0 0 0; font-size: 0.75rem;">1. Add a bill &amp; pick split · 2. Each member approves · 3. Pay &amp; Mark Paid above.</p>
+      </div>
+      <div class="row-actions">
+        <button id="approve-all-btn" type="button" class="btn btn-soft btn-sm hidden">Approve All</button>
+        <button id="add-bill-btn" type="button" class="btn btn-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          <span>Add Shared Bill</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="bills-empty" class="empty-state hidden">
+      <p class="muted" style="margin: 0 0 14px 0;">No shared bills in this group yet.</p>
+      <button id="empty-add-bill-btn" type="button" class="btn btn-primary btn-sm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        <span>Add Shared Bill</span>
+      </button>
+    </div>
+
+    <div id="bills-list" class="ledger-divide"></div>
+  </section>
+</div>
+
+<!-- Templates -->
+<template id="shared-bill-tpl">
+  <article class="group-expense-row" style="flex-direction: column; align-items: stretch;">
+    <div class="kpi-head">
+      <div>
+        <div class="row-actions">
+          <h4 class="row-title bill-desc" style="margin: 0; font-size: 1rem;"></h4>
+          <span class="badge bill-status"></span>
+          <span class="badge badge-neutral bill-locked hidden" style="font-size: 0.6875rem;">Locked</span>
+          <span class="badge badge-pending bill-adj hidden" style="font-size: 0.6875rem;">Adjustment</span>
+        </div>
+        <p class="muted bill-meta" style="margin: 4px 0 0 0; font-size: 0.75rem;"></p>
+      </div>
+      <span class="row-amount tabular-nums bill-total" style="font-size: 1.125rem;"></span>
+    </div>
+    <div class="kpi-head">
+      <div class="row-actions bill-chips"></div>
+      <div class="row-actions bill-actions"></div>
+    </div>
+  </article>
+</template>
+
+<template id="new-group-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="new-group-name">Group Name</label>
+      <input id="new-group-name" name="name" type="text" placeholder="e.g. Apartment 4B" required maxlength="80" autocomplete="off" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Create Group</button>
+    </div>
+  </form>
+</template>
+
+<template id="join-group-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="join-group-code">Invite Code</label>
+      <input id="join-group-code" name="invite_code" type="text" placeholder="e.g. UGYZXY0G" required maxlength="16" autocomplete="off" style="text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--font-mono);" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Join Group</button>
+    </div>
+  </form>
+</template>
+
+<template id="add-member-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="add-member-email">Registered Account Email</label>
+      <input id="add-member-email" name="email" type="email" placeholder="friend@university.edu" required inputmode="email" />
+      <span class="field-hint" id="add-member-hint"></span>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Add Friend</button>
+    </div>
+  </form>
+</template>
+
+<template id="split-bill-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="split-description">Description</label>
+      <input id="split-description" name="description" type="text" placeholder="e.g. December Internet Bill" required maxlength="120" />
+    </div>
+    <div class="grid-2-tight">
+      <div class="field">
+        <label for="split-total" id="split-total-label">Total Amount</label>
+        <input id="split-total" name="total" type="text" class="tabular-nums" placeholder="0.00" required inputmode="decimal" />
+      </div>
+      <div class="field">
+        <label for="split-date">Date</label>
+        <input id="split-date" name="expense_date" type="date" required />
+      </div>
+    </div>
+    <div class="field">
+      <label for="split-paid-by">Paid By</label>
+      <select id="split-paid-by" name="paid_by"></select>
+    </div>
+    <div class="field">
+      <label>Split Method</label>
+      <div class="segmented tab-row">
+        <button id="split-equal-btn" type="button" class="tab-btn active" aria-pressed="true">Equal Split</button>
+        <button id="split-custom-btn" type="button" class="tab-btn" aria-pressed="false">Custom Amounts</button>
+      </div>
+    </div>
+    <div id="split-equal-panel" class="form-stack">
+      <div id="split-participants" class="split-checklist"></div>
+      <div id="split-equal-preview" class="sub-tile tabular-nums" style="font-weight: 600;"></div>
+    </div>
+    <div id="split-custom-panel" class="form-stack hidden">
+      <div id="split-custom-rows" class="ledger-divide"></div>
+      <div id="split-custom-banner" class="sub-tile tabular-nums" style="font-weight: 600;"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Save &amp; Request Approval</button>
+    </div>
+  </form>
+</template>

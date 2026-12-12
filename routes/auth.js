@@ -8,7 +8,7 @@ const { sendTransactionalMessage } = require('../services/mailer');
 const { recordAuditLog } = require('../services/audit');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { requireCsrf } = require('../middleware/csrf');
-const { SESSION_COOKIE, loadActiveSession, requireAuth } = require('../middleware/auth');
+const { SESSION_COOKIE, isAdminUser, loadActiveSession, requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -44,6 +44,7 @@ function formatUserRow(row) {
     timezone: normalizeTimeZone(row.timezone),
     email_verified: Boolean(row.email_verified_at),
     email_verified_at: row.email_verified_at || null,
+    is_admin: isAdminUser(row),
   };
 }
 
@@ -121,6 +122,7 @@ router.post('/register', registerLimiter, (req, res) => {
     timezone,
     email_verified: false,
     email_verified_at: null,
+    is_admin: isAdminUser({ email, is_admin: 0 }),
   };
 
   const csrfToken = createSessionCookie(req, res, db, user.id);
@@ -147,7 +149,7 @@ router.post('/login', loginLimiter, (req, res) => {
   const db = getDb();
   const userRow = db
     .prepare(
-      'SELECT id, name, email, password_hash, currency, timezone, email_verified_at FROM users WHERE email = ?'
+      'SELECT id, name, email, password_hash, currency, timezone, email_verified_at, is_admin FROM users WHERE email = ?'
     )
     .get(email);
 
