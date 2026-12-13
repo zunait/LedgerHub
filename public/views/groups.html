@@ -14,15 +14,16 @@
 </div>
 
 <!-- Empty State -->
-<section id="groups-empty" class="card empty-state hidden" style="max-width: 520px; margin: 12px auto;">
-  <h3 class="section-title" style="margin-bottom: 8px;">No groups yet</h3>
-  <p class="muted" style="margin: 0 0 20px 0;">Create a group for roommates or trips, or join an existing one with an invite code.</p>
-  <div class="row-actions" style="justify-content: center;">
-    <button id="empty-new-group-btn" type="button" class="btn btn-primary">
+<section id="groups-empty" class="empty-bento j-indigo hidden" style="max-width: 520px; margin: 12px auto;">
+  <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+  <h3 class="empty-bento-title">Split bills fairly</h3>
+  <p class="empty-bento-sub">Create a group for roommates or trips, or join with an invite code.</p>
+  <div class="row-actions" style="justify-content: center; margin-top: 4px;">
+    <button id="empty-new-group-btn" type="button" class="btn btn-bento-white btn-sm">
       <span class="material-symbols-outlined" aria-hidden="true">add</span>
       <span>New Group</span>
     </button>
-    <button id="empty-join-group-btn" type="button" class="btn btn-secondary">Join by Code</button>
+    <button id="empty-join-group-btn" type="button" class="btn btn-bento-ghost btn-sm">Join by Code</button>
   </div>
 </section>
 
@@ -49,7 +50,7 @@
       </details>
     </article>
 
-    <article id="group-summary-card" class="card card-textured" style="height: 100%;">
+    <article id="group-summary-card" class="card card-textured bento-kpi j-indigo" style="height: 100%;">
       <header class="kpi-head">
         <div>
           <h3 class="section-title" id="group-summary-name">Group</h3>
@@ -64,9 +65,9 @@
       <div id="members-list" class="ledger-divide"></div>
 
       <div class="row-actions" style="margin-top: auto; padding-top: 6px;">
-        <button id="add-friend-btn" type="button" class="btn btn-soft btn-sm">+ Add Friend</button>
-        <button id="rotate-code-btn" type="button" class="btn btn-secondary btn-sm hidden">Rotate Code</button>
-        <button id="leave-group-btn" type="button" class="btn btn-danger-ghost btn-sm">Leave Group</button>
+        <button id="add-friend-btn" type="button" class="btn btn-bento-white btn-sm">+ Add Friend</button>
+        <button id="rotate-code-btn" type="button" class="btn btn-bento-ghost btn-sm hidden">Rotate Code</button>
+        <button id="leave-group-btn" type="button" class="btn btn-bento-danger btn-sm">Leave Group</button>
       </div>
     </article>
   </div>

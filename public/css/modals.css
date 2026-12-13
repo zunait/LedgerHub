@@ -104,7 +104,8 @@
 
 .seg-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
@@ -188,8 +189,14 @@
   cursor: pointer;
   user-select: none;
   touch-action: none;
-  animation: toastDropIn 0.28s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
-  transition: transform 0.22s ease, opacity 0.22s ease;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.22s ease;
+}
+
+.toast.toast-entering {
+  opacity: 0;
+  transform: translate3d(0, -20px, 0) scale(0.94);
 }
 
 .toast.toast-dragging {

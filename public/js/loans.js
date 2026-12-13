@@ -72,6 +72,19 @@
         const remainingCents = Number(loan.remaining_cents ?? loan.amount_cents);
         const repaidCents = Number(loan.repaid_cents || 0);
 
+        const waveTint = status === 'overdue'
+          ? 'rgba(190, 18, 60, 0.05)'
+          : isRepaid
+            ? 'rgba(67, 56, 202, 0.045)'
+            : isLent
+              ? 'rgba(11, 79, 70, 0.05)'
+              : 'rgba(180, 83, 9, 0.05)';
+        row.prepend(waveOverlay(waveTint));
+
+        const sq = row.querySelector('.loan-squircle');
+        if (sq) {
+          sq.className = `squircle loan-squircle ${status === 'overdue' ? 'sq-rose' : isRepaid ? 'sq-indigo' : isLent ? 'sq-mint' : 'sq-amber'}`;
+        }
         row.querySelector('.loan-dir-icon').textContent = isLent ? 'arrow_upward' : 'arrow_downward';
         row.querySelector('.loan-title').textContent = isLent ? `Lent to ${loan.counterparty_name}` : `Borrowed from ${loan.counterparty_name}`;
 
@@ -79,39 +92,129 @@
         badge.className = `badge ${status === 'overdue' ? 'badge-overdue' : isRepaid ? 'badge-confirmed' : 'badge-pending'}`;
         badge.textContent = status === 'overdue' ? 'Overdue' : isRepaid ? 'Repaid' : 'Pending';
 
-        const dueLabel = isRepaid && loan.repaid_at ? `Repaid ${formatShortDate(loan.repaid_at, true)}` : `Due ${formatShortDate(loan.due_date, true)}`;
+        const dueLabel = isRepaid && loan.repaid_at ? `Repaid ${formatShortDate(loan.repaid_at)}` : `Due ${formatShortDate(loan.due_date)}`;
         const partialInfo = !isRepaid && repaidCents > 0 ? ` · ${formatCents(repaidCents)} paid` : '';
-        row.querySelector('.loan-detail').textContent = `${dueLabel}${partialInfo}${loan.note ? ` · ${loan.note}` : ''}`;
+        row.querySelector('.loan-detail').textContent = `${dueLabel}${partialInfo}`;
 
         const amtEl = row.querySelector('.loan-amt');
         amtEl.className = `row-amount tabular-nums loan-amt ${isRepaid ? 'muted' : isLent ? 'text-positive' : 'text-negative'}`;
         amtEl.textContent = isRepaid ? formatCents(loan.amount_cents) : formatCents(remainingCents);
 
-        const repayBtn = row.querySelector('.loan-repay');
-        repayBtn.classList.toggle('hidden', isRepaid);
-        if (!isRepaid) {
-          repayBtn.textContent = repaidCents > 0 ? 'Add payment' : 'Mark repaid';
-          repayBtn.addEventListener('click', () => openPaymentModal(loan, ctx));
-        }
+        row.addEventListener('click', () => openLoanDetailModal(loan, ctx));
+        return row;
+      })
+    );
+  }
 
-        row.querySelector('.loan-edit').addEventListener('click', () => openLoanModal(ctx, loan));
-        const delBtn = row.querySelector('.loan-del');
-        delBtn.addEventListener('click', () => {
+  async function openLoanDetailModal(loan, ctx) {
+    const status = getStatus(loan);
+    const isRepaid = status === 'repaid';
+    const isLent = loan.direction === 'lent';
+    const remainingCents = Number(loan.remaining_cents ?? loan.amount_cents);
+    const repaidCents = Number(loan.repaid_cents || 0);
+    const title = isLent ? `Lent to ${loan.counterparty_name}` : `Borrowed from ${loan.counterparty_name}`;
+    const dueLabel = isRepaid && loan.repaid_at ? `Repaid ${formatShortDate(loan.repaid_at, true)}` : `Due ${formatShortDate(loan.due_date, true)}`;
+
+    const statusBadge = el('span', {
+      className: `badge ${status === 'overdue' ? 'badge-overdue' : isRepaid ? 'badge-confirmed' : 'badge-pending'}`,
+      textContent: status === 'overdue' ? 'Overdue' : isRepaid ? 'Repaid' : 'Pending',
+    });
+
+    const summaryCard = el(
+      'div',
+      { className: 'sub-tile', style: 'padding: 14px; align-items: center;' },
+      el(
+        'div',
+        { className: 'form-stack', style: 'gap: 4px;' },
+        el('div', { className: 'row-actions', style: 'gap: 8px;' }, el('strong', { textContent: isLent ? 'Money Lent' : 'Money Borrowed' }), statusBadge),
+        el('span', { className: 'muted tabular-nums', style: 'font-size: 0.8125rem;', textContent: dueLabel }),
+        repaidCents > 0 && !isRepaid
+          ? el('span', { className: 'muted tabular-nums', style: 'font-size: 0.75rem;', textContent: `${formatCents(repaidCents)} paid of ${formatCents(loan.amount_cents)}` })
+          : null
+      ),
+      el('strong', {
+        className: `tabular-nums ${isRepaid ? 'muted' : isLent ? 'text-positive' : 'text-negative'}`,
+        style: 'font-size: 1.25rem; font-weight: 800;',
+        textContent: isRepaid ? formatCents(loan.amount_cents) : formatCents(remainingCents),
+      })
+    );
+
+    const noteBox = el(
+      'div',
+      { className: 'loan-detail-note' },
+      el('div', { className: 'muted', style: 'font-size: 0.75rem; font-weight: 700; margin-bottom: 4px;', textContent: 'Description / Note' }),
+      el('p', { style: 'margin: 0; font-size: 0.875rem; line-height: 1.45;', className: loan.note ? '' : 'muted', textContent: loan.note || 'No description added.' })
+    );
+
+    const paymentsBox = el('div', { className: 'form-stack', style: 'gap: 6px;' });
+
+    const actionsRow = el('div', { className: 'modal-actions', style: 'justify-content: space-between;' });
+    const leftBtns = el(
+      'div',
+      { className: 'row-actions' },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-secondary btn-sm',
+        textContent: 'Edit',
+        onClick: () => openLoanModal(ctx, loan),
+      }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-danger-ghost btn-sm',
+        textContent: 'Remove',
+        onClick: () => {
           confirmDialog({
             title: 'Remove Loan?',
             message: `Remove "${loan.counterparty_name}" (${formatCents(loan.amount_cents)}) from your loans list?`,
             confirmLabel: 'Remove Loan',
             confirmBusyLabel: 'Removing...',
+            onCancel: () => openLoanDetailModal(loan, ctx),
             onConfirm: async () => {
               await window.LedgerApi.deleteLoan(loan.id);
               announce('Loan removed', 'info');
               await ctx.refreshAll();
             },
           });
-        });
-        return row;
+        },
       })
     );
+    actionsRow.appendChild(leftBtns);
+
+    if (!isRepaid) {
+      actionsRow.appendChild(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-primary btn-sm',
+          textContent: repaidCents > 0 ? 'Add payment' : 'Mark repaid',
+          onClick: () => openPaymentModal(loan, ctx),
+        })
+      );
+    }
+
+    const modalBody = el('div', { className: 'form-stack' }, summaryCard, noteBox, paymentsBox, actionsRow);
+    openDialog(title, modalBody);
+
+    if (repaidCents > 0 || isRepaid) {
+      try {
+        const res = await window.LedgerApi.getLoanRepayments(loan.id);
+        const reps = res?.repayments || [];
+        if (reps.length > 0) {
+          paymentsBox.replaceChildren(
+            el('div', { className: 'muted', style: 'font-size: 0.75rem; font-weight: 700;', textContent: `Payments (${reps.length})` }),
+            ...reps.map((r) =>
+              el(
+                'div',
+                { className: 'sub-tile' },
+                el('span', { className: 'muted tabular-nums', style: 'font-size: 0.75rem;', textContent: `${formatShortDate(r.repaid_at, true)}${r.note ? ` · ${r.note}` : ''}` }),
+                el('span', { className: 'tabular-nums text-positive', style: 'font-weight: 700; font-size: 0.8125rem;', textContent: formatCents(r.amount_cents) })
+              )
+            )
+          );
+        }
+      } catch {
+        // Ignore non-critical repayment history load failures inside detail dialog
+      }
+    }
   }
 
   function openLoanModal(ctx, existingLoan = null) {
@@ -183,7 +286,6 @@
     });
 
     openDialog(isEdit ? 'Edit Loan' : 'Log Loan', form);
-    friendInput.focus();
   }
 
   async function openPaymentModal(loan, ctx) {
@@ -222,7 +324,6 @@
     });
 
     openDialog(`Payment - ${loan.counterparty_name}`, form);
-    amtInput.focus();
 
     try {
       const res = await window.LedgerApi.getLoanRepayments(loan.id);
@@ -277,9 +378,6 @@
   }
 
   function mount(panel, ctx) {
-    panel.querySelectorAll('.bento-kpi').forEach((card) => {
-      if (!card.querySelector('.tile-wave')) card.prepend(waveOverlay('rgba(255, 255, 255, 0.14)'));
-    });
     panel.querySelector('#log-loan-btn').addEventListener('click', () => openLoanModal(ctx));
     panel.querySelector('#empty-log-loan-btn').addEventListener('click', () => openLoanModal(ctx));
     panel.querySelector('#loans-search-input').addEventListener('input', () => renderLoanRows(ctx));

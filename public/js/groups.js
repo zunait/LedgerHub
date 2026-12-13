@@ -77,7 +77,6 @@
     });
 
     openDialog('New Group', form);
-    nameInput.focus();
   }
 
   function openJoinGroupModal(ctx) {
@@ -112,7 +111,6 @@
     });
 
     openDialog('Join by Code', form);
-    codeInput.focus();
   }
 
   function openAddMemberModal(ctx) {
@@ -148,7 +146,6 @@
     });
 
     openDialog(`Add Member - ${currentGroup.name}`, form);
-    emailInput.focus();
   }
 
   function openSplitModal(ctx, adjustmentFor = null) {
@@ -313,7 +310,6 @@
     });
 
     openDialog(adjustmentFor ? `Adjustment Bill - ${currentGroup.name}` : `Add & Split Bill - ${currentGroup.name}`, form);
-    descInput.focus();
   }
 
   async function loadGroupsPage(ctx) {

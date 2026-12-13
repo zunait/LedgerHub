@@ -193,7 +193,7 @@
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   text-decoration: none;
-  color: #FFFFFF;
+  color: inherit;
 }
 
 .clickable-card:hover {
@@ -366,6 +366,25 @@
 
 .stack-cards { display: flex; flex-direction: column; gap: 12px; }
 
+.section-tray {
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: 22px;
+  padding: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.section-tray .item-card,
+.section-tray .mix-card,
+.section-tray .goal-cta-card {
+  background: linear-gradient(155deg, #F0F6F4 0%, #E5EFEA 100%);
+  border: 1px solid rgba(11, 79, 70, 0.16);
+  border-radius: 18px;
+  padding: 13px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(10, 40, 35, 0.06);
+  color: var(--ink);
+}
+
 .item-card {
   position: relative;
   overflow: hidden;
@@ -381,8 +400,58 @@
 
 .item-card > *:not(.tile-wave) { position: relative; z-index: 1; }
 
-/* Jewel CTA Card for Empty Savings Goal */
+/* Compact Goal Card inside White Tray */
 .goal-cta-card {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 18px;
+  padding: 13px 14px;
+  border: 1px solid rgba(11, 79, 70, 0.16);
+  background: linear-gradient(155deg, #F0F6F4 0%, #E5EFEA 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(10, 40, 35, 0.06);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.goal-cta-card > *:not(.tile-wave) { position: relative; z-index: 1; }
+.goal-cta-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.goal-cta-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.goal-cta-sub { font-size: 12.5px; color: var(--ink-sub); margin-top: 2px; }
+.goal-card-track {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.10);
+  overflow: hidden;
+}
+.goal-card-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #E11D48 0%, #9F1239 100%);
+  transition: width 220ms ease;
+}
+.goal-cta-pill {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  background: var(--pine);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(11, 79, 70, 0.22);
+}
+
+/* Jewel CTA Banner for Empty Savings Goal State */
+.goal-empty-cta {
   position: relative;
   overflow: hidden;
   width: 100%;
@@ -399,7 +468,7 @@
   gap: 14px;
 }
 
-.goal-cta-card::before {
+.goal-empty-cta::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -410,10 +479,10 @@
   background-size: 100% 100%, 14px 14px;
 }
 
-.goal-cta-card > *:not(.tile-wave) { position: relative; z-index: 1; }
-.goal-cta-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.25; }
-.goal-cta-sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.86); margin-top: 2px; }
-.goal-cta-pill {
+.goal-empty-cta > *:not(.tile-wave) { position: relative; z-index: 1; }
+.goal-empty-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.25; }
+.goal-empty-sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.88); margin-top: 2px; }
+.goal-empty-pill {
   padding: 8px 14px;
   border-radius: 999px;
   background: #FFFFFF;
@@ -441,7 +510,7 @@
 .sq-rose   { background: #FAD8E1; color: #881337; }
 
 .item-body { flex: 1 1 auto; min-width: 0; }
-.item-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; }
+.item-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--ink); }
 .item-sub { font-size: 12.5px; color: var(--ink-sub); margin-top: 2px; }
 .item-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
@@ -470,16 +539,3 @@
 .mix-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--ink-sub); font-weight: 600; }
 .leg-item { display: inline-flex; align-items: center; gap: 5px; }
 .leg-dot { inline-size: 8px; block-size: 8px; border-radius: 999px; }
-
-.empty-guide {
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  border-radius: 22px;
-  padding: 20px;
-  box-shadow: var(--shadow-card);
-}
-
-.guide-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
-@media (min-width: 720px) { .guide-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.guide-step { padding: 14px; border-radius: 14px; background: #EDF5F2; border: 1px solid #CFE0DB; display: flex; flex-direction: column; gap: 4px; }
-.guide-num { display: block; font-size: 11px; font-weight: 700; color: var(--pine); }

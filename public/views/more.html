@@ -1,12 +1,12 @@
 <div class="dashboard-header">
   <div>
     <h2 class="page-title" tabindex="-1">More &amp; Settings</h2>
-    <p class="page-subtitle">Manage your active month, timezone, savings goals, and account preferences.</p>
+    <p class="page-subtitle">Manage your account security, active month, timezone, and CSV exports.</p>
   </div>
 </div>
 
 <!-- 1. Account Card -->
-<article class="card card-textured">
+<article id="more-account-card" class="card card-textured bento-kpi j-pine">
   <div class="profile-summary-row">
     <div class="avatar-ring" id="more-avatar">S</div>
     <div class="profile-summary-copy">
@@ -18,10 +18,10 @@
     </div>
   </div>
   <div class="row-actions">
-    <button id="more-verify-btn" type="button" class="btn btn-soft btn-sm">Verify Email</button>
-    <button id="more-pw-btn" type="button" class="btn btn-secondary btn-sm">Change Password</button>
-    <button id="more-security-btn" type="button" class="btn btn-secondary btn-sm">Security &amp; Sessions</button>
-    <button id="logout-btn" type="button" class="btn btn-danger-ghost btn-sm">Log Out</button>
+    <button id="more-verify-btn" type="button" class="btn btn-bento-white btn-sm">Verify Email</button>
+    <button id="more-pw-btn" type="button" class="btn btn-bento-ghost btn-sm">Change Password</button>
+    <button id="more-security-btn" type="button" class="btn btn-bento-ghost btn-sm">Active Sessions</button>
+    <button id="logout-btn" type="button" class="btn btn-bento-danger btn-sm">Log Out</button>
   </div>
 </article>
 
@@ -55,49 +55,7 @@
   </details>
 </article>
 
-<!-- 3. Savings Goals Card -->
-<article class="card card-textured">
-  <div class="kpi-head">
-    <div>
-      <h3 class="section-title">Savings Goals</h3>
-      <p class="muted tabular-nums" id="goals-saved-sub" style="margin: 2px 0 0 0; font-size: 0.75rem;">0 set aside</p>
-    </div>
-    <button id="new-goal-btn" type="button" class="btn btn-primary btn-sm">+ New Goal</button>
-  </div>
-
-  <div id="goals-empty" class="empty-state hidden">
-    <p class="row-title" style="margin-bottom: 6px;">No savings goals yet</p>
-    <p class="muted" style="margin: 0 0 14px 0; font-size: 0.8125rem;">Create a goal like Laptop Fund and set money aside from your monthly budget.</p>
-    <button id="empty-new-goal-btn" type="button" class="btn btn-primary btn-sm">+ New Goal</button>
-  </div>
-
-  <div id="goals-list" class="ledger-divide"></div>
-
-  <div id="deposits-section" class="drawer-section hidden">
-    <div id="deposits-title" style="font-size: 12.5px; font-weight: 700; color: var(--ink-sub);">Deposits</div>
-    <div id="deposits-list" class="form-stack"></div>
-  </div>
-</article>
-
 <!-- Templates -->
-<template id="goal-row-tpl">
-  <div class="goal-row">
-    <div class="kpi-head">
-      <div class="row-actions" style="gap: 8px;">
-        <strong class="goal-title"></strong>
-        <span class="badge tabular-nums goal-pct-badge">0%</span>
-      </div>
-      <div class="row-actions">
-        <button type="button" class="btn btn-soft btn-sm goal-save-btn">+ Save</button>
-        <button type="button" class="btn btn-secondary btn-sm goal-edit-btn">Edit</button>
-        <button type="button" class="btn btn-danger-ghost btn-sm goal-del-btn">Delete</button>
-      </div>
-    </div>
-    <div class="muted tabular-nums goal-sub" style="font-size: 0.8125rem;"></div>
-    <div class="progress-track"><div class="progress-fill goal-fill"></div></div>
-  </div>
-</template>
-
 <template id="change-pw-tpl">
   <form class="form-stack" novalidate>
     <div class="alert alert-error hidden" role="alert"></div>
@@ -125,23 +83,5 @@
       <input id="verify-email-token" type="text" placeholder="Paste verification token" required />
     </div>
     <button type="submit" class="btn btn-primary btn-block">Confirm Email</button>
-  </form>
-</template>
-
-<template id="goal-form-tpl">
-  <form class="form-stack" novalidate>
-    <div class="alert alert-error hidden" role="alert"></div>
-    <div class="field">
-      <label for="new-goal-title">Goal Name</label>
-      <input id="new-goal-title" type="text" placeholder="e.g. Laptop Savings Goal" required maxlength="80" />
-    </div>
-    <div class="field">
-      <label for="new-goal-target" id="goal-target-label">Target Amount</label>
-      <input id="new-goal-target" type="text" class="tabular-nums" placeholder="50000.00" inputmode="decimal" required />
-    </div>
-    <div class="modal-actions">
-      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
-      <button type="submit" class="btn btn-primary modal-submit">Create Goal</button>
-    </div>
   </form>
 </template>

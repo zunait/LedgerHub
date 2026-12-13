@@ -9,26 +9,13 @@
   </button>
 </div>
 
-<div class="kpi-grid-3">
-  <article class="card card-textured bento-kpi j-indigo kpi-card">
-    <div class="kpi-card-top">
-      <h3 class="kpi-title">Active Loans</h3>
-      <p class="kpi tabular-nums" id="loans-active-kpi">0</p>
-      <p class="muted" style="margin: 0; font-size: 0.75rem;">Pending or overdue</p>
-    </div>
-  </article>
-
-  <article class="card card-textured bento-kpi j-berry kpi-card">
-    <div class="kpi-card-top">
-      <h3 class="kpi-title">Overdue</h3>
-      <p class="kpi tabular-nums" id="loans-overdue-kpi">0</p>
-      <p class="muted" id="loans-overdue-sub" style="margin: 0; font-size: 0.75rem;">All on schedule</p>
-    </div>
-  </article>
-
+<div class="loans-bento-grid">
   <article class="card card-textured bento-kpi j-pine kpi-card">
     <div class="kpi-card-top">
-      <h3 class="kpi-title">Net Position</h3>
+      <div class="kpi-head">
+        <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">payments</span></span>
+        <h3 class="kpi-title">Net Position</h3>
+      </div>
       <p class="kpi tabular-nums" id="loans-net-kpi">--</p>
     </div>
     <div class="sub-tile-grid">
@@ -42,6 +29,30 @@
       </div>
     </div>
   </article>
+
+  <div class="loans-counts-row">
+    <article class="card card-textured bento-kpi j-indigo kpi-card">
+      <div class="kpi-card-top">
+        <div class="kpi-head">
+          <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
+          <h3 class="kpi-title">Active Loans</h3>
+        </div>
+        <p class="kpi tabular-nums" id="loans-active-kpi">0</p>
+        <p class="muted" style="margin: 0; font-size: 0.75rem;">Pending or overdue</p>
+      </div>
+    </article>
+
+    <article class="card card-textured bento-kpi j-berry kpi-card">
+      <div class="kpi-card-top">
+        <div class="kpi-head">
+          <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">warning</span></span>
+          <h3 class="kpi-title">Overdue</h3>
+        </div>
+        <p class="kpi tabular-nums" id="loans-overdue-kpi">0</p>
+        <p class="muted" id="loans-overdue-sub" style="margin: 0; font-size: 0.75rem;">All on schedule</p>
+      </div>
+    </article>
+  </div>
 </div>
 
 <section class="card card-textured">
@@ -52,13 +63,14 @@
       <button type="button" class="pill-btn" data-loan-filter="overdue" aria-pressed="false">Overdue (0)</button>
       <button type="button" class="pill-btn" data-loan-filter="repaid" aria-pressed="false">Repaid (0)</button>
     </div>
-    <input id="loans-search-input" type="search" placeholder="Search friend or note..." aria-label="Search loans" style="max-width: 240px;" />
+    <input id="loans-search-input" type="search" placeholder="Search friend or note..." aria-label="Search loans" />
   </div>
 
-  <div id="loans-empty" class="empty-state hidden">
-    <h3 class="section-title" style="margin-bottom: 6px;">No informal loans yet</h3>
-    <p class="muted" style="margin: 0 0 18px 0;">Log money you lent to or borrowed from friends to keep due dates top of mind.</p>
-    <button id="empty-log-loan-btn" type="button" class="btn btn-primary">
+  <div id="loans-empty" class="empty-bento j-amber hidden">
+    <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">handshake</span></span>
+    <h3 class="empty-bento-title">Track Friend IOUs</h3>
+    <p class="empty-bento-sub">Log money lent or borrowed with clear due dates.</p>
+    <button id="empty-log-loan-btn" type="button" class="btn btn-bento-white btn-sm">
       <span class="material-symbols-outlined" aria-hidden="true">add</span>
       <span>Log Loan</span>
     </button>
@@ -68,29 +80,29 @@
     <p class="muted" id="loans-filtered-empty-text" style="margin: 0;">No loans match.</p>
   </div>
 
-  <div id="loans-list" class="ledger-divide"></div>
+  <div id="loans-list" class="form-stack"></div>
 </section>
 
 <!-- Templates -->
 <template id="loan-row-tpl">
-  <article class="loan-row">
-    <div class="row-left">
-      <span class="icon-tile"><span class="material-symbols-outlined loan-dir-icon" aria-hidden="true"></span></span>
-      <div>
-        <div class="row-actions" style="gap: 8px;">
+  <button type="button" class="loan-card card-textured clickable-card">
+    <div class="loan-card-top">
+      <div class="row-left">
+        <span class="squircle sq-mint loan-squircle"><span class="material-symbols-outlined loan-dir-icon" aria-hidden="true"></span></span>
+        <div class="loan-copy">
           <span class="row-title loan-title"></span>
-          <span class="badge loan-badge"></span>
+          <div class="loan-meta">
+            <span class="badge loan-badge"></span>
+            <span class="muted loan-detail"></span>
+          </div>
         </div>
-        <p class="muted loan-detail" style="margin: 3px 0 0 0; font-size: 0.75rem;"></p>
+      </div>
+      <div class="loan-right">
+        <span class="row-amount tabular-nums loan-amt"></span>
+        <span class="material-symbols-outlined loan-chevron" aria-hidden="true">chevron_right</span>
       </div>
     </div>
-    <div class="row-actions">
-      <span class="row-amount tabular-nums loan-amt"></span>
-      <button type="button" class="btn btn-soft btn-sm loan-repay hidden">Mark repaid</button>
-      <button type="button" class="btn btn-secondary btn-sm loan-edit">Edit</button>
-      <button type="button" class="btn btn-danger-ghost btn-sm loan-del">Remove</button>
-    </div>
-  </article>
+  </button>
 </template>
 
 <template id="loan-form-tpl">

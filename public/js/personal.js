@@ -6,10 +6,10 @@
     cloneTemplate,
     setFormError,
     formatCents,
+    formatShortDate,
     parseDollarsToCents,
     getCurrencySymbol,
     getTodayDate,
-    populateMonthSelect,
     getCategoryMeta,
     makeCategoryIcon,
     waveOverlay,
@@ -20,7 +20,6 @@
   } = window.LedgerUtils;
 
   let currentExpenses = [];
-  let currentRecurring = [];
   let hasBudgetLimit = false;
 
   function formatMonthLabel(monthStr) {
@@ -83,41 +82,91 @@
       ...filtered.map((expense) => {
         const row = cloneTemplate('expense-row-tpl');
         const meta = getCategoryMeta(expense.category);
+        row.prepend(waveOverlay(meta.wave));
         const sq = row.querySelector('.squircle');
-        sq.className = `squircle ${meta.sq}`;
+        sq.className = `squircle loan-squircle ${meta.sq}`;
         sq.appendChild(makeCategoryIcon(expense.category, 19));
 
-        row.querySelector('.row-title').textContent = expense.note?.trim() ? expense.note.trim() : expense.category;
+        const titleText = expense.note?.trim() ? expense.note.trim() : expense.category;
+        row.querySelector('.exp-title').textContent = titleText;
         row.querySelector('.exp-cat').textContent = expense.category;
-        row.querySelector('.exp-date').textContent = formatDateLabel(expense.expense_date);
-
-        if (expense.currency && expense.reporting_currency && expense.currency !== expense.reporting_currency) {
-          const fx = row.querySelector('.exp-fx');
-          fx.textContent = `${(Number(expense.amount_cents) / 100).toFixed(2)} ${expense.currency}`;
-          fx.classList.remove('hidden');
-        }
-
+        row.querySelector('.exp-date').textContent = formatShortDate(expense.expense_date);
         row.querySelector('.exp-amt').textContent = formatCents(expense.converted_amount_cents ?? expense.amount_cents);
-        row.querySelector('.exp-edit').addEventListener('click', () => openExpenseModal(ctx, expense));
 
-        const delBtn = row.querySelector('.exp-del');
-        const expLabel = expense.note?.trim() ? expense.note.trim() : expense.category;
-        delBtn.setAttribute('aria-label', `Delete ${expense.category} expense of ${formatCents(expense.amount_cents)}`);
-        delBtn.addEventListener('click', () => {
+        row.addEventListener('click', () => openExpenseDetailModal(expense, ctx));
+        return row;
+      })
+    );
+  }
+
+  function openExpenseDetailModal(expense, ctx) {
+    const meta = getCategoryMeta(expense.category);
+    const title = expense.note?.trim() ? expense.note.trim() : expense.category;
+    const displayCents = expense.converted_amount_cents ?? expense.amount_cents;
+    const hasFx = Boolean(expense.currency && expense.reporting_currency && expense.currency !== expense.reporting_currency);
+
+    const summaryCard = el(
+      'div',
+      { className: 'sub-tile', style: 'padding: 14px; align-items: center;' },
+      el(
+        'div',
+        { className: 'row-left' },
+        el('span', { className: `squircle ${meta.sq}` }, makeCategoryIcon(expense.category, 19)),
+        el(
+          'div',
+          { className: 'form-stack', style: 'gap: 4px;' },
+          el('span', { className: 'badge badge-neutral', style: 'align-self: flex-start;', textContent: expense.category }),
+          el('span', { className: 'muted tabular-nums', style: 'font-size: 0.8125rem;', textContent: formatDateLabel(expense.expense_date) }),
+          hasFx
+            ? el('span', { className: 'muted tabular-nums', style: 'font-size: 0.75rem;', textContent: `${(Number(expense.amount_cents) / 100).toFixed(2)} ${expense.currency}` })
+            : null
+        )
+      ),
+      el('strong', { className: 'tabular-nums', style: 'font-size: 1.25rem; font-weight: 800;', textContent: formatCents(displayCents) })
+    );
+
+    const noteBox = el(
+      'div',
+      { className: 'loan-detail-note' },
+      el('div', { className: 'muted', style: 'font-size: 0.75rem; font-weight: 700; margin-bottom: 4px;', textContent: 'Note / Description' }),
+      el('p', {
+        style: 'margin: 0; font-size: 0.875rem; line-height: 1.45;',
+        className: expense.note?.trim() ? '' : 'muted',
+        textContent: expense.note?.trim() || 'No note added.',
+      })
+    );
+
+    const actionsRow = el(
+      'div',
+      { className: 'modal-actions', style: 'justify-content: space-between;' },
+      el('button', {
+        type: 'button',
+        className: 'btn btn-danger-ghost btn-sm',
+        textContent: 'Delete',
+        onClick: () => {
           confirmDialog({
             title: 'Delete Expense?',
-            message: `Delete "${expLabel}" (${formatCents(expense.converted_amount_cents ?? expense.amount_cents)}) from ${formatDateLabel(expense.expense_date)}? This updates your monthly spending and budget.`,
+            message: `Delete "${title}" (${formatCents(displayCents)}) from ${formatDateLabel(expense.expense_date)}? This updates your monthly spending and budget.`,
             confirmLabel: 'Delete Expense',
+            confirmBusyLabel: 'Deleting...',
+            onCancel: () => openExpenseDetailModal(expense, ctx),
             onConfirm: async () => {
               await window.LedgerApi.deleteExpense(expense.id);
               announce('Expense deleted.', 'info');
               await ctx.refreshAll();
             },
           });
-        });
-        return row;
+        },
+      }),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary btn-sm',
+        textContent: 'Edit',
+        onClick: () => openExpenseModal(ctx, expense),
       })
     );
+
+    openDialog('Expense Details', el('div', { className: 'form-stack' }, summaryCard, noteBox, actionsRow));
   }
 
   function openExpenseModal(ctx, existingExpense = null) {
@@ -184,117 +233,6 @@
     });
 
     openDialog(isEdit ? 'Edit Expense' : 'Add Expense', form);
-    amtInput.focus();
-  }
-
-  function openAddRecurringModal(ctx) {
-    const form = cloneTemplate('recurring-add-tpl');
-    const errorBox = form.querySelector('.alert-error');
-    const titleInput = form.querySelector('#rec-title');
-    const amtInput = form.querySelector('#rec-amt');
-    const dayInput = form.querySelector('#rec-day');
-    const catSelect = form.querySelector('#rec-cat');
-    const submitBtn = form.querySelector('button[type="submit"]');
-
-    form.querySelector('#rec-amt-label').textContent = `Amount (${getCurrencySymbol()})`;
-    EXPENSE_CATEGORIES.forEach((c) => catSelect.appendChild(el('option', { value: c, textContent: c })));
-    catSelect.value = 'Rent & Utilities';
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      setFormError(errorBox, '');
-      const title = titleInput.value.trim();
-      const cents = parseDollarsToCents(amtInput.value, { allowZero: false });
-      const day = Number(dayInput.value);
-      if (!title) return setFormError(errorBox, 'Bill title is required.');
-      if (!Number.isInteger(cents) || cents <= 0) return setFormError(errorBox, 'Enter a valid amount greater than 0.');
-      if (!Number.isInteger(day) || day < 1 || day > 31) return setFormError(errorBox, 'Day of month must be 1 to 31.');
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Saving...';
-      try {
-        await window.LedgerApi.createRecurring({ title, amount_cents: cents, category: catSelect.value, day_of_month: day });
-        closeDialog();
-        announce('Recurring bill added.', 'success');
-        await ctx.refreshAll();
-      } catch (err) {
-        setFormError(errorBox, err.message || 'Could not save recurring bill.');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Save Recurring Bill';
-      }
-    });
-
-    openDialog('Add Recurring Bill', form);
-    titleInput.focus();
-  }
-
-  function openRecurringModal(ctx) {
-    const month = ctx.state.selectedMonth;
-    const wrap = cloneTemplate('recurring-modal-tpl');
-    wrap.querySelector('#rec-subtitle').textContent = `Templates for ${formatMonthLabel(month)}`;
-    wrap.querySelector('#add-recurring-btn').addEventListener('click', () => openAddRecurringModal(ctx));
-
-    const body = wrap.querySelector('#rec-body');
-    if (currentRecurring.length === 0) {
-      body.replaceChildren(
-        el('p', { className: 'muted', style: 'margin: 0; font-size: 13px;', textContent: 'Save repeating bills like hostel rent, mess fee, or Wi-Fi for 1-click monthly logging.' })
-      );
-    } else {
-      body.replaceChildren(
-        el(
-          'div',
-          { className: 'ledger-divide' },
-          ...currentRecurring.map((item) => {
-            const logBtn = item.loggedThisMonth
-              ? el('span', { className: 'badge badge-confirmed', textContent: 'Logged' })
-              : el('button', {
-                  type: 'button',
-                  className: 'btn btn-soft btn-sm',
-                  textContent: 'Log Now',
-                  onClick: async () => {
-                    logBtn.disabled = true;
-                    try {
-                      await window.LedgerApi.logRecurring(item.id, month);
-                      closeDialog();
-                      announce(`Logged "${item.title}" for ${month}`, 'success');
-                      await ctx.refreshAll();
-                    } catch (err) {
-                      announce(err.message || 'Could not log recurring bill.', 'error');
-                      logBtn.disabled = false;
-                    }
-                  },
-                });
-
-            const delBtn = el('button', {
-              type: 'button',
-              className: 'btn btn-danger-ghost btn-sm',
-              textContent: 'Delete',
-              onClick: async () => {
-                delBtn.disabled = true;
-                try {
-                  await window.LedgerApi.deleteRecurring(item.id);
-                  closeDialog();
-                  announce('Recurring bill removed.', 'info');
-                  await ctx.refreshAll();
-                } catch (err) {
-                  announce(err.message || 'Could not delete recurring bill.', 'error');
-                  delBtn.disabled = false;
-                }
-              },
-            });
-
-            return el(
-              'div',
-              { className: 'expense-row' },
-              el('div', {}, el('div', { className: 'row-title', textContent: item.title }), el('div', { className: 'muted tabular-nums', style: 'font-size: 12px;', textContent: `${item.category} · Day ${item.day_of_month}` })),
-              el('div', { className: 'row-actions' }, el('span', { className: 'row-amount tabular-nums', textContent: formatCents(item.amount_cents) }), logBtn, delBtn)
-            );
-          })
-        )
-      );
-    }
-
-    openDialog('Recurring Monthly Bills', wrap);
   }
 
   async function loadPersonalPage(ctx) {
@@ -302,22 +240,15 @@
     const api = window.LedgerApi;
 
     document.getElementById('personal-month-label').textContent = formatMonthLabel(month);
-    populateMonthSelect(document.getElementById('personal-month-select'), month);
-    const exportLink = document.getElementById('export-csv-btn');
-    exportLink.href = api.getExportCsvUrl(month);
-    exportLink.download = `ledgerhub-expenses-${month}.csv`;
 
-    const [budget, expensesData, summary, insightsData, recurringData] = await Promise.all([
+    const [budget, expensesData, summary, insightsData] = await Promise.all([
       api.getBudget(month),
       api.getExpenses(month),
       api.getExpenseSummary(month),
       api.getInsights(month).catch(() => null),
-      api.getRecurring(month).catch(() => ({ recurring: [] })),
     ]);
 
     currentExpenses = Array.isArray(expensesData?.expenses) ? expensesData.expenses : [];
-    currentRecurring = Array.isArray(recurringData?.recurring) ? recurringData.recurring : [];
-    document.getElementById('open-recurring-btn').textContent = `Recurring (${currentRecurring.length})`;
 
     // Update Budget Card
     hasBudgetLimit = budget.limit_cents !== null && budget.limit_cents !== undefined;
@@ -385,24 +316,13 @@
   }
 
   function mount(panel, ctx) {
-    const budgetCard = panel.querySelector('#budget-card');
-    if (budgetCard && !budgetCard.querySelector('.tile-wave')) {
-      budgetCard.prepend(waveOverlay('rgba(255, 255, 255, 0.12)'));
-    }
     const catFilterEl = getCatFilterEl();
     if (catFilterEl.options.length <= 1) {
       EXPENSE_CATEGORIES.forEach((cat) => catFilterEl.appendChild(el('option', { value: cat, textContent: cat })));
     }
 
-    panel.querySelector('#personal-month-select').addEventListener('change', (e) => {
-      if (!/^\d{4}-\d{2}$/.test(e.target.value)) return;
-      ctx.state.selectedMonth = e.target.value;
-      ctx.refreshAll();
-    });
-
-    panel.querySelector('#open-add-expense-btn').addEventListener('click', () => openExpenseModal(ctx));
-    panel.querySelector('#expenses-empty-add-btn').addEventListener('click', () => openExpenseModal(ctx));
-    panel.querySelector('#open-recurring-btn').addEventListener('click', () => openRecurringModal(ctx));
+    panel.querySelector('#open-add-expense-btn').addEventListener('click', () => window.LedgerQuickAdd.openExpense(ctx));
+    panel.querySelector('#expenses-empty-add-btn').addEventListener('click', () => window.LedgerQuickAdd.openExpense(ctx));
 
     const inlineForm = panel.querySelector('#budget-inline-form');
     const editBudgetBtn = panel.querySelector('#edit-budget-btn');

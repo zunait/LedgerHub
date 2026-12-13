@@ -13,6 +13,7 @@
     updatePendingBadge,
     openDialog,
     closeDialog,
+    confirmDialog,
     announce,
   } = window.LedgerUtils;
 
@@ -84,7 +85,155 @@
     });
 
     openDialog(hasLimit ? 'Edit Monthly Budget' : 'Set Monthly Budget', form);
-    input.focus();
+  }
+
+  function openGoalFormModal(ctx, existingGoal = null) {
+    const isEdit = Boolean(existingGoal);
+    const form = cloneTemplate('goal-form-tpl');
+    const errorBox = form.querySelector('.alert-error');
+    const titleInput = form.querySelector('#new-goal-title');
+    const targetInput = form.querySelector('#new-goal-target');
+    const submitBtn = form.querySelector('.modal-submit');
+
+    form.querySelector('#goal-target-label').textContent = `Target Amount (${getCurrencySymbol()})`;
+    if (isEdit) {
+      titleInput.value = existingGoal.title;
+      targetInput.value = (Number(existingGoal.target_cents) / 100).toFixed(2);
+      submitBtn.textContent = 'Update Goal';
+    }
+
+    form.querySelector('.modal-cancel').addEventListener('click', () => closeDialog());
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setFormError(errorBox, '');
+      const title = titleInput.value.trim();
+      if (!title) return setFormError(errorBox, 'Please enter a goal name.');
+      const targetCents = parseDollarsToCents(targetInput.value, { allowZero: false });
+      if (!Number.isInteger(targetCents) || targetCents <= 0) {
+        return setFormError(errorBox, 'Enter a valid target amount greater than 0.');
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+      try {
+        if (isEdit) await window.LedgerApi.updateGoal(existingGoal.id, { title, target_cents: targetCents });
+        else await window.LedgerApi.createGoal({ title, target_cents: targetCents });
+        closeDialog();
+        announce(isEdit ? `Goal "${title}" updated` : `Goal "${title}" created`, 'success');
+        await ctx.refreshAll();
+      } catch (err) {
+        setFormError(errorBox, err.message || 'Could not save goal.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = isEdit ? 'Update Goal' : 'Create Goal';
+      }
+    });
+
+    openDialog(isEdit ? 'Edit Savings Goal' : 'New Savings Goal', form);
+  }
+
+  function openGoalManageModal(goal, goalContributions, month, ctx) {
+    const pctNum = Math.min(100, Math.max(0, Number(goal.percent || 0)));
+    const deposits = (goalContributions || []).filter((d) => Number(d.goal_id) === Number(goal.id));
+
+    const summaryCard = el(
+      'div',
+      { className: 'sub-tile', style: 'padding: 14px; flex-direction: column; align-items: stretch; gap: 10px;' },
+      el(
+        'div',
+        { className: 'kpi-head' },
+        el('strong', { style: 'font-size: 1rem;', textContent: goal.title }),
+        el('span', { className: `badge ${goal.achieved ? 'badge-confirmed' : 'badge-neutral'} tabular-nums`, textContent: goal.achieved ? 'Achieved!' : `${pctNum}%` })
+      ),
+      el('div', { className: 'muted tabular-nums', style: 'font-size: 0.875rem;', textContent: `${formatCents(goal.saved_cents)} saved of ${formatCents(goal.target_cents)}` }),
+      el('div', { className: 'progress-track' }, el('div', { className: 'progress-fill', style: { width: `${pctNum}%` } }))
+    );
+
+    const actionRow = el(
+      'div',
+      { className: 'modal-actions', style: 'justify-content: space-between;' },
+      el(
+        'div',
+        { className: 'row-actions' },
+        el('button', {
+          type: 'button',
+          className: 'btn btn-secondary btn-sm',
+          textContent: 'Edit',
+          onClick: () => openGoalFormModal(ctx, goal),
+        }),
+        el('button', {
+          type: 'button',
+          className: 'btn btn-danger-ghost btn-sm',
+          textContent: 'Delete',
+          onClick: () => {
+            confirmDialog({
+              title: 'Delete Savings Goal?',
+              message: `Delete "${goal.title}" and its saved progress (${formatCents(goal.saved_cents)})?`,
+              confirmLabel: 'Delete Goal',
+              confirmBusyLabel: 'Deleting...',
+              onCancel: () => openGoalManageModal(goal, goalContributions, month, ctx),
+              onConfirm: async () => {
+                await window.LedgerApi.deleteGoal(goal.id);
+                announce(`Deleted goal "${goal.title}"`, 'info');
+                await ctx.refreshAll();
+              },
+            });
+          },
+        })
+      ),
+      el('button', {
+        type: 'button',
+        className: 'btn btn-primary btn-sm',
+        textContent: '+ Save',
+        onClick: () => window.LedgerQuickAdd?.open('goal', ctx, goal.id),
+      })
+    );
+
+    const depSection =
+      deposits.length > 0
+        ? el(
+            'div',
+            { className: 'drawer-section' },
+            el('div', { style: 'font-size: 0.78rem; font-weight: 700; color: var(--ink-sub);', textContent: `Deposits in ${month}` }),
+            ...deposits.map((dep) =>
+              el(
+                'div',
+                { className: 'sub-tile' },
+                el(
+                  'div',
+                  {},
+                  el('div', { style: 'font-size: 0.8125rem; font-weight: 600;', textContent: dep.note || 'Goal deposit' }),
+                  el('div', { className: 'muted tabular-nums', style: 'font-size: 0.75rem;', textContent: dep.contributed_date })
+                ),
+                el(
+                  'div',
+                  { className: 'row-actions' },
+                  el('span', { className: 'tabular-nums text-positive', style: 'font-weight: 700;', textContent: `+${formatCents(dep.amount_cents)}` }),
+                  el('button', {
+                    type: 'button',
+                    className: 'btn btn-danger-ghost btn-sm',
+                    textContent: 'Undo',
+                    onClick: () => {
+                      confirmDialog({
+                        title: 'Undo Deposit?',
+                        message: `Undo the ${formatCents(dep.amount_cents)} deposit for "${goal.title}"?`,
+                        confirmLabel: 'Undo Deposit',
+                        confirmBusyLabel: 'Undoing...',
+                        onCancel: () => openGoalManageModal(goal, goalContributions, month, ctx),
+                        onConfirm: async () => {
+                          await window.LedgerApi.deleteGoalContribution(dep.id);
+                          announce('Deposit undone.', 'info');
+                          await ctx.refreshAll();
+                        },
+                      });
+                    },
+                  })
+                )
+              )
+            )
+          )
+        : el('p', { className: 'muted', style: 'margin: 0; font-size: 0.8125rem;', textContent: `No deposits recorded in ${month} yet.` });
+
+    openDialog('Manage Savings Goal', el('div', { className: 'form-stack' }, summaryCard, actionRow, depSection));
   }
 
   let latestBudget = {};
@@ -167,14 +316,22 @@
     document.getElementById('stat-loans-val').replaceChildren(formatOpticalCents(netLoans, { signed: netLoans !== 0 }));
     document.getElementById('stat-loans-sub').textContent = activeLoans === 0 ? 'No pending loans' : 'Net lent & borrowed';
 
-    const goal = goals[0] || null;
-    latestPrimaryGoalId = goal ? goal.id : null;
-    document.getElementById('stat-goal-label').textContent = goal ? goal.title : 'Savings Goal';
+    const goalCount = goals.length;
+    const totalGoalSavedCents = goals.reduce((sum, g) => sum + Number(g.saved_cents || 0), 0);
+    const totalGoalTargetCents = goals.reduce((sum, g) => sum + Number(g.target_cents || 0), 0);
+    const overallGoalPct = totalGoalTargetCents > 0 ? Math.min(100, Math.round((totalGoalSavedCents / totalGoalTargetCents) * 100)) : 0;
+    const allGoalsAchieved = goalCount > 0 && goals.every((g) => Boolean(g.achieved));
+
+    latestPrimaryGoalId = goals[0] ? goals[0].id : null;
+    document.getElementById('stat-goal-label').textContent =
+      goalCount === 0 ? 'Savings Goal' : goalCount === 1 ? goals[0].title : `All Goals (${goalCount})`;
     const goalTag = document.getElementById('stat-goal-tag');
-    goalTag.textContent = goal ? (goal.achieved ? 'Achieved!' : `${goal.percent}%`) : 'New';
-    goalTag.className = `tag ${goal?.achieved ? 't-mint' : 't-indigo'}`;
-    document.getElementById('stat-goal-val').replaceChildren(formatOpticalCents(goal ? goal.saved_cents : 0));
-    document.getElementById('stat-goal-sub').textContent = goal ? `Target ${formatCents(goal.target_cents)}` : 'Tap to set a goal';
+    goalTag.textContent =
+      goalCount === 0 ? 'New' : allGoalsAchieved ? 'Achieved!' : `${goalCount === 1 ? goals[0].percent : overallGoalPct}%`;
+    goalTag.className = `tag ${allGoalsAchieved ? 't-mint' : 't-indigo'}`;
+    document.getElementById('stat-goal-val').replaceChildren(formatOpticalCents(totalGoalSavedCents));
+    document.getElementById('stat-goal-sub').textContent =
+      goalCount === 0 ? 'Tap to set a goal' : `Target ${formatCents(totalGoalTargetCents)}`;
 
     const paceLabel = !hasLimit ? 'Not set' : pct >= 100 ? 'Over limit' : pct >= 80 ? 'Near limit' : 'On track';
     const pTag = document.getElementById('stat-pace-tag');
@@ -274,7 +431,6 @@
     });
 
     updatePendingBadge(notifData ? Number(notifData.count || 0) : pendingNodes.length);
-    document.getElementById('empty-guide').classList.toggle('hidden', hasLimit || expenses.length > 0 || goals.length > 0 || pendingNodes.length > 0);
     const pendingSection = document.getElementById('needs-action-section');
     pendingSection.classList.toggle('hidden', pendingNodes.length === 0);
     document.getElementById('pending-count').textContent = `${pendingNodes.length} waiting`;
@@ -301,27 +457,64 @@
       upcomingNodes.push(card);
     });
 
-    goals.slice(0, 2).forEach((g) => {
-      const card = cloneTemplate('item-card-tpl');
-      card.classList.add('clickable-card');
-      card.addEventListener('click', () => window.LedgerQuickAdd?.open('goal', ctx, g.id));
-      card.prepend(waveOverlay('rgba(11, 79, 70, 0.055)'));
-      card.querySelector('.squircle').appendChild(window.LedgerUtils.makeIcon('savings'));
-      card.querySelector('.item-title').textContent = g.title;
-      card.querySelector('.item-sub').textContent = `${formatCents(g.saved_cents)} saved of ${formatCents(g.target_cents)}`;
-      card.querySelector('.item-tags').replaceChildren(
-        el('span', { className: 'tag t-mint tabular-nums', textContent: g.achieved ? 'Achieved!' : `${g.percent}% saved` }),
-        el('span', { className: 'tag t-indigo', textContent: '+ Save' })
+    goals.forEach((g) => {
+      const pctNum = Math.min(100, Math.max(0, Number(g.percent || 0)));
+      const saveBtn = el('button', {
+        type: 'button',
+        className: 'goal-cta-pill',
+        textContent: '+ Save',
+        onClick: (e) => {
+          e.stopPropagation();
+          window.LedgerQuickAdd?.open('goal', ctx, g.id);
+        },
+      });
+      const goalCard = el(
+        'div',
+        {
+          role: 'button',
+          tabIndex: 0,
+          className: 'goal-cta-card clickable-card',
+          onClick: () => openGoalManageModal(g, goalContributions, month, ctx),
+          onKeyDown: (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openGoalManageModal(g, goalContributions, month, ctx);
+            }
+          },
+        },
+        waveOverlay('rgba(225, 29, 72, 0.06)'),
+        el('span', { className: 'squircle sq-rose' }, window.LedgerUtils.makeIcon('savings')),
+        el(
+          'div',
+          { className: 'item-body' },
+          el(
+            'div',
+            { className: 'goal-cta-head' },
+            el('span', { className: 'goal-cta-title', textContent: g.title }),
+            el('span', { className: `tag ${g.achieved ? 't-mint' : 't-rose'} tabular-nums`, textContent: g.achieved ? 'Achieved!' : `${pctNum}%` })
+          ),
+          el('div', { className: 'goal-cta-sub tabular-nums', textContent: `${formatCents(g.saved_cents)} / ${formatCents(g.target_cents)}` }),
+          el(
+            'div',
+            { className: 'goal-card-track' },
+            el('div', { className: 'goal-card-fill', style: { width: `${pctNum}%` } })
+          )
+        ),
+        saveBtn
       );
-      upcomingNodes.push(card);
+      upcomingNodes.push(goalCard);
     });
 
-    if (upcomingNodes.length === 0) {
+    const upcomingTray = document.getElementById('upcoming-tray');
+    const isEmptyUpcoming = upcomingNodes.length === 0;
+    if (upcomingTray) upcomingTray.classList.toggle('section-tray', !isEmptyUpcoming);
+
+    if (isEmptyUpcoming) {
       const ctaCard = el(
         'button',
         {
           type: 'button',
-          className: 'goal-cta-card clickable-card',
+          className: 'goal-empty-cta clickable-card',
           onClick: () => window.LedgerQuickAdd?.open('goal', ctx),
         },
         waveOverlay('rgba(255, 255, 255, 0.14)'),
@@ -329,10 +522,10 @@
         el(
           'div',
           { className: 'item-body' },
-          el('div', { className: 'goal-cta-title', textContent: 'Start a Savings Goal' }),
-          el('div', { className: 'goal-cta-sub', textContent: 'Set a target & save monthly' })
+          el('div', { className: 'goal-empty-title', textContent: 'Start a Savings Goal' }),
+          el('div', { className: 'goal-empty-sub', textContent: 'Set a target & save monthly' })
         ),
-        el('span', { className: 'goal-cta-pill', textContent: '+ Set Goal' })
+        el('span', { className: 'goal-empty-pill', textContent: '+ Set Goal' })
       );
       upcomingNodes.push(ctaCard);
     }
@@ -414,8 +607,8 @@
 
     panel.querySelector('#hero-add-btn').addEventListener('click', () => window.LedgerQuickAdd?.open('expense', ctx));
     panel.querySelector('#hero-budget-btn').addEventListener('click', () => openBudgetModal(latestBudget, ctx.state.selectedMonth, ctx));
-    panel.querySelector('#guide-budget-btn').addEventListener('click', () => openBudgetModal(latestBudget, ctx.state.selectedMonth, ctx));
     panel.querySelector('#stat-goal-card').addEventListener('click', () => window.LedgerQuickAdd?.open('goal', ctx, latestPrimaryGoalId));
+    panel.querySelector('#home-new-goal-btn').addEventListener('click', () => openGoalFormModal(ctx));
 
     panel.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.addEventListener('click', () => ctx.navigate(btn.dataset.nav));

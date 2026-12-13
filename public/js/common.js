@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     formatCents,
     setTimeZone,
     getCurrentMonth,
+    waveOverlay,
     updatePendingBadge,
     openDialog,
     closeDialog,
@@ -130,6 +131,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       panel.innerHTML = html;
       mountedViews.add(viewName);
       window.LedgerViews?.[viewName]?.mount?.(panel, ctx);
+      panel.querySelectorAll('.bento-kpi, .empty-bento').forEach((card) => {
+        if (!card.querySelector('.tile-wave')) card.prepend(waveOverlay('rgba(255, 255, 255, 0.14)'));
+      });
     }
     return panel;
   }
@@ -157,6 +161,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function navigate(viewName, { focus = false, fromHashChange = false, replaceHistory = false } = {}) {
     if (!ctx.user) return;
+    if (typeof setFabOpen === 'function') setFabOpen(false);
     const target = VIEWS.includes(viewName) ? viewName : 'overview';
     const token = ++navToken;
 
@@ -464,8 +469,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (ctx.user) openNotificationsModal();
   });
 
-  document.getElementById('fab-add')?.addEventListener('click', () => {
-    if (ctx.user) window.LedgerQuickAdd?.open('expense', ctx);
+  const fabDial = document.getElementById('fab-speed-dial');
+  const fabAddBtn = document.getElementById('fab-add');
+  const fabActionsWrap = document.getElementById('fab-actions');
+
+  function setFabOpen(open) {
+    if (!fabDial || !fabAddBtn) return;
+    const next = Boolean(open);
+    fabDial.classList.toggle('is-open', next);
+    fabAddBtn.setAttribute('aria-expanded', String(next));
+    if (fabActionsWrap) {
+      fabActionsWrap.setAttribute('aria-hidden', String(!next));
+      fabActionsWrap.querySelectorAll('.fab-action').forEach((btn) => {
+        btn.setAttribute('tabindex', next ? '0' : '-1');
+      });
+    }
+  }
+
+  fabAddBtn?.addEventListener('click', () => {
+    if (!ctx.user) return;
+    setFabOpen(!fabDial?.classList.contains('is-open'));
+  });
+
+  document.getElementById('fab-backdrop')?.addEventListener('click', () => setFabOpen(false));
+
+  fabActionsWrap?.querySelectorAll('.fab-action').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!ctx.user) return;
+      const mode = btn.dataset.qa || 'expense';
+      setFabOpen(false);
+      window.LedgerQuickAdd?.open(mode, ctx);
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && fabDial?.classList.contains('is-open')) {
+      setFabOpen(false);
+    }
   });
 
   window.addEventListener('hashchange', () => {
@@ -600,7 +640,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     openDialog('Recover Password', form);
-    emailInput.focus();
   });
 
   // Initial Startup

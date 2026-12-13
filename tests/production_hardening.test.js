@@ -205,6 +205,13 @@ test('Immutable audit ledger soft-voids edits/deletes and enforces optimistic ve
   assert.ok(oldDbRow.voided_at);
   assert.equal(oldDbRow.voided_by, user.user.id);
 
+  const nonAdminAudit = await fetch(`${baseUrl}/api/audit`, {
+    headers: { Cookie: user.cookie },
+  });
+  assert.equal(nonAdminAudit.status, 403);
+
+  getDb().prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(user.user.id);
+
   const auditRes = await fetch(`${baseUrl}/api/audit`, {
     headers: { Cookie: user.cookie },
   });

@@ -525,7 +525,7 @@
     const toast = el(
       'div',
       {
-        className: `toast toast-${safeKind}`,
+        className: `toast toast-${safeKind} toast-entering`,
         role: 'status',
         title: 'Tap or swipe to dismiss',
       },
@@ -539,12 +539,18 @@
     let deltaX = 0;
     let deltaY = 0;
     let timerId = 0;
+    const hideDelay = safeKind === 'error' ? 3200 : 2400;
+
+    function scheduleHide(delay = hideDelay) {
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => dismissToast('up'), delay);
+    }
 
     function dismissToast(dir = 'up') {
       if (closed) return;
       closed = true;
       window.clearTimeout(timerId);
-      toast.classList.remove('toast-dragging');
+      toast.classList.remove('toast-dragging', 'toast-entering');
       toast.style.transform = '';
       toast.style.opacity = '';
       const cls = dir === 'left' ? 'toast-leaving-left' : dir === 'right' ? 'toast-leaving-right' : 'toast-leaving';
@@ -559,6 +565,7 @@
     });
     toast.addEventListener('touchstart', (e) => {
       e.stopPropagation();
+      window.clearTimeout(timerId);
       if (e.touches && e.touches.length === 1) {
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
@@ -573,10 +580,10 @@
       deltaX = e.touches[0].clientX - startX;
       deltaY = e.touches[0].clientY - startY;
       if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-        toast.style.transform = `translateX(${deltaX}px) rotate(${(deltaX * 0.025).toFixed(2)}deg)`;
+        toast.style.transform = `translate3d(${deltaX}px, 0, 0) rotate(${(deltaX * 0.025).toFixed(2)}deg)`;
         toast.style.opacity = String(Math.max(0.25, 1 - Math.abs(deltaX) / 140));
       } else if (deltaY < 0) {
-        toast.style.transform = `translateY(${Math.max(-40, deltaY)}px)`;
+        toast.style.transform = `translate3d(0, ${Math.max(-40, deltaY)}px, 0)`;
         toast.style.opacity = String(Math.max(0.35, 1 + deltaY / 50));
       }
     }, { passive: true });
@@ -592,11 +599,17 @@
       } else {
         toast.style.transform = '';
         toast.style.opacity = '';
+        scheduleHide(1800);
       }
     }, { passive: true });
 
     region.appendChild(toast);
-    timerId = window.setTimeout(() => dismissToast('up'), safeKind === 'error' ? 3200 : 2400);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (!closed) toast.classList.remove('toast-entering');
+      });
+    });
+    scheduleHide(hideDelay);
   }
 
   function ensureDialogWired() {
@@ -647,6 +660,8 @@
     } else {
       dialog.setAttribute('open', '');
     }
+    titleEl.setAttribute('tabindex', '-1');
+    titleEl.focus({ preventScroll: true });
   }
 
   function formatShortDate(raw, includeYear = false) {
@@ -710,13 +725,17 @@
     confirmLabel = 'Delete',
     confirmBusyLabel = 'Deleting...',
     onConfirm,
+    onCancel,
   }) {
     const errorBox = el('div', { className: 'alert alert-error hidden', role: 'alert' });
     const cancelBtn = el('button', {
       type: 'button',
       className: 'btn btn-secondary',
       textContent: 'Cancel',
-      onClick: () => closeDialog(),
+      onClick: () => {
+        if (typeof onCancel === 'function') onCancel();
+        else closeDialog();
+      },
     });
     const confirmBtn = el('button', {
       type: 'button',

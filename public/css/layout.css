@@ -16,6 +16,8 @@
 }
 
 body:not(.is-authenticated) .app-nav,
+body:not(.is-authenticated) .mobile-dock-fade,
+body:not(.is-authenticated) .fab-speed-dial,
 body:not(.is-authenticated) .fab-circle {
   display: none !important;
 }
@@ -250,13 +252,13 @@ body:not(.is-authenticated) .main-content {
 
 .auth-kicker {
   display: inline-block;
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: #FFFFFF;
-  border: 1px solid var(--card-border);
-  color: var(--pine);
+  background: linear-gradient(135deg, #0D6458 0%, #0B4F46 100%);
+  color: #FFFFFF;
   font-size: 12px;
   font-weight: 700;
+  box-shadow: 0 6px 16px rgba(11, 79, 70, 0.22);
 }
 
 .auth-title {
@@ -288,12 +290,157 @@ body:not(.is-authenticated) .main-content {
   margin-top: 4px;
 }
 
-/* Mobile Floating FAB + Bottom Pill Dock */
-.fab-circle {
+/* Mobile Floating Gooey Speed-Dial FAB + Bottom Pill Dock */
+.fab-speed-dial {
   position: fixed;
   right: 18px;
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   z-index: 35;
+  inline-size: 50px;
+  block-size: 50px;
+}
+
+.fab-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 28, 25, 0.24);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.fab-speed-dial.is-open .fab-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fab-gooey-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: url(#fab-goo);
+  -webkit-filter: url(#fab-goo);
+}
+
+.fab-blob {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 999px;
+  background: #0B4F46;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.75);
+  transition: transform 320ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 180ms ease;
+}
+
+.fab-blob.blob-main {
+  inset: 0;
+  inline-size: 50px;
+  block-size: 50px;
+  opacity: 1;
+  transform: none;
+}
+
+.fab-speed-dial.is-open .fab-blob.blob-exp {
+  opacity: 1;
+  background: #0D9488;
+  transform: translate3d(0, -64px, 0) scale(1);
+}
+
+.fab-speed-dial.is-open .fab-blob.blob-iou {
+  opacity: 1;
+  background: #D97706;
+  transform: translate3d(0, -120px, 0) scale(1);
+  transition-delay: 35ms;
+}
+
+.fab-speed-dial.is-open .fab-blob.blob-goal {
+  opacity: 1;
+  background: #E11D48;
+  transform: translate3d(0, -176px, 0) scale(1);
+  transition-delay: 70ms;
+}
+
+.fab-actions {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.fab-action {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 8px, 0) scale(0.75);
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 180ms ease;
+}
+
+.fab-speed-dial.is-open .fab-action {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fab-speed-dial.is-open .fab-action[data-qa="expense"] {
+  transform: translate3d(0, -64px, 0) scale(1);
+}
+
+.fab-speed-dial.is-open .fab-action[data-qa="iou"] {
+  transform: translate3d(0, -120px, 0) scale(1);
+  transition-delay: 35ms;
+}
+
+.fab-speed-dial.is-open .fab-action[data-qa="goal"] {
+  transform: translate3d(0, -176px, 0) scale(1);
+  transition-delay: 70ms;
+}
+
+.fab-pill-label {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(10, 40, 35, 0.18);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.fab-orb {
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 999px;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(10, 40, 35, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.fab-orb .material-symbols-outlined { font-size: 20px; }
+.fab-orb.orb-pine  { background: linear-gradient(140deg, #0D9488 0%, #0B4F46 100%); }
+.fab-orb.orb-amber { background: linear-gradient(140deg, #F59E0B 0%, #B45309 100%); }
+.fab-orb.orb-berry { background: linear-gradient(140deg, #F43F5E 0%, #9F1239 100%); }
+
+.fab-circle {
+  position: relative;
+  z-index: 3;
   inline-size: 50px;
   block-size: 50px;
   border-radius: 999px;
@@ -307,18 +454,42 @@ body:not(.is-authenticated) .main-content {
   cursor: pointer;
 }
 
+.fab-circle svg {
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fab-speed-dial.is-open .fab-circle svg {
+  transform: rotate(45deg);
+}
+
+.mobile-dock-fade {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(76px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(242, 245, 250, 0) 0%,
+    rgba(238, 243, 249, 0.92) 48%,
+    #EEF3F9 100%
+  );
+}
+
 .mobile-pill-dock {
   position: fixed;
-  left: 12px;
-  right: 12px;
+  left: 10px;
+  right: 10px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 30;
   max-width: 540px;
   margin: 0 auto;
-  padding: 6px 8px;
+  padding: 5px 6px;
   border-radius: 999px;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  background: rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: var(--shadow-dock);
@@ -327,18 +498,19 @@ body:not(.is-authenticated) .main-content {
 }
 
 @media (min-width: 860px) {
-  .fab-circle, .mobile-pill-dock { display: none; }
+  .fab-speed-dial, .fab-circle, .mobile-pill-dock, .mobile-dock-fade { display: none; }
 }
 
 .dock-tab {
   position: relative;
   border: none;
   background: transparent;
-  padding: 6px 2px;
+  padding: 6px 4px;
   border-radius: 999px;
   color: var(--ink-sub);
   font: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
   font-weight: 600;
   display: flex;
   flex-direction: column;

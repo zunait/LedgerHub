@@ -9,22 +9,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/base.css?v=20261212-v10" />
-  <link rel="stylesheet" href="/css/layout.css?v=20261212-v10" />
-  <link rel="stylesheet" href="/css/cards.css?v=20261212-v10" />
-  <link rel="stylesheet" href="/css/overview.css?v=20261212-v10" />
-  <link rel="stylesheet" href="/css/modals.css?v=20261212-v10" />
+  <link rel="stylesheet" href="/css/base.css?v=20261213-v24" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261213-v24" />
+  <link rel="stylesheet" href="/css/cards.css?v=20261213-v24" />
+  <link rel="stylesheet" href="/css/overview.css?v=20261213-v24" />
+  <link rel="stylesheet" href="/css/modals.css?v=20261213-v24" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
-  <script src="/js/utils.js?v=20261212-v10" defer></script>
-  <script src="/js/api.js?v=20261212-v10" defer></script>
-  <script src="/js/modals/quickAdd.js?v=20261212-v10" defer></script>
-  <script src="/js/overview.js?v=20261212-v10" defer></script>
-  <script src="/js/personalCharts.js?v=20261212-v10" defer></script>
-  <script src="/js/personal.js?v=20261212-v10" defer></script>
-  <script src="/js/groups.js?v=20261212-v10" defer></script>
-  <script src="/js/loans.js?v=20261212-v10" defer></script>
-  <script src="/js/more.js?v=20261212-v10" defer></script>
-  <script src="/js/common.js?v=20261212-v10" defer></script>
+  <script src="/js/utils.js?v=20261213-v24" defer></script>
+  <script src="/js/api.js?v=20261213-v24" defer></script>
+  <script src="/js/modals/quickAdd.js?v=20261213-v24" defer></script>
+  <script src="/js/overview.js?v=20261213-v24" defer></script>
+  <script src="/js/personalCharts.js?v=20261213-v24" defer></script>
+  <script src="/js/personal.js?v=20261213-v24" defer></script>
+  <script src="/js/groups.js?v=20261213-v24" defer></script>
+  <script src="/js/loans.js?v=20261213-v24" defer></script>
+  <script src="/js/more.js?v=20261213-v24" defer></script>
+  <script src="/js/common.js?v=20261213-v24" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -141,9 +141,44 @@
       </section>
     </main>
 
-    <button id="fab-add" type="button" class="fab-circle" aria-label="Quick add">
-      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-    </button>
+    <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+      <defs>
+        <filter id="fab-goo">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur" />
+          <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo" />
+          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+        </filter>
+      </defs>
+    </svg>
+
+    <div id="fab-speed-dial" class="fab-speed-dial" aria-label="Quick actions">
+      <div id="fab-backdrop" class="fab-backdrop" aria-hidden="true"></div>
+      <div class="fab-gooey-bg" aria-hidden="true">
+        <span class="fab-blob blob-goal"></span>
+        <span class="fab-blob blob-iou"></span>
+        <span class="fab-blob blob-exp"></span>
+        <span class="fab-blob blob-main"></span>
+      </div>
+      <div id="fab-actions" class="fab-actions" role="menu" aria-hidden="true">
+        <button type="button" class="fab-action" data-qa="goal" role="menuitem" tabindex="-1">
+          <span class="fab-pill-label">Goal</span>
+          <span class="fab-orb orb-berry"><span class="material-symbols-outlined" aria-hidden="true">savings</span></span>
+        </button>
+        <button type="button" class="fab-action" data-qa="iou" role="menuitem" tabindex="-1">
+          <span class="fab-pill-label">IOU</span>
+          <span class="fab-orb orb-amber"><span class="material-symbols-outlined" aria-hidden="true">handshake</span></span>
+        </button>
+        <button type="button" class="fab-action" data-qa="expense" role="menuitem" tabindex="-1">
+          <span class="fab-pill-label">Expense</span>
+          <span class="fab-orb orb-pine"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
+        </button>
+      </div>
+      <button id="fab-add" type="button" class="fab-circle" aria-label="Quick add" aria-expanded="false" aria-haspopup="menu">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+
+    <div class="mobile-dock-fade" aria-hidden="true"></div>
 
     <nav class="app-nav mobile-pill-dock" aria-label="Mobile navigation">
       <button type="button" class="dock-tab active" data-view="overview" aria-current="page">

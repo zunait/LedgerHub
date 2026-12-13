@@ -4,9 +4,6 @@
     <p class="page-subtitle" id="personal-month-label"></p>
   </div>
   <div class="page-controls">
-    <select id="personal-month-select" class="month-input" aria-label="Select month"></select>
-    <button id="open-recurring-btn" type="button" class="btn btn-secondary">Recurring (0)</button>
-    <a id="export-csv-btn" href="#" class="btn btn-secondary">Export CSV</a>
     <button id="open-add-expense-btn" type="button" class="btn btn-primary">
       <span class="material-symbols-outlined" aria-hidden="true">add</span>
       <span>Add Expense</span>
@@ -54,10 +51,11 @@
     <span class="row-amount tabular-nums" id="expenses-total">Total --</span>
   </header>
 
-  <div id="expenses-empty" class="empty-state hidden">
-    <p class="row-title" id="expenses-empty-title">No personal expenses recorded yet.</p>
-    <p class="muted" style="margin: 6px 0 16px 0;">Log a coffee, meal, or textbook to start tracking this month.</p>
-    <button type="button" class="btn btn-primary btn-sm" id="expenses-empty-add-btn">
+  <div id="expenses-empty" class="empty-bento j-teal hidden">
+    <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
+    <p class="empty-bento-title" id="expenses-empty-title">No expenses recorded yet.</p>
+    <p class="empty-bento-sub">Log a meal, coffee, or textbook for this month.</p>
+    <button type="button" class="btn btn-bento-white btn-sm" id="expenses-empty-add-btn">
       <span class="material-symbols-outlined" aria-hidden="true">add</span>
       <span>Add Expense</span>
     </button>
@@ -75,7 +73,7 @@
     </select>
   </div>
 
-  <div id="expenses-list" class="ledger-divide"></div>
+  <div id="expenses-list" class="form-stack"></div>
 </section>
 
 <!-- Insights & Charts Card -->
@@ -164,24 +162,24 @@
 
 <!-- Templates -->
 <template id="expense-row-tpl">
-  <div class="expense-row">
-    <div class="row-left">
-      <span class="squircle"></span>
-      <div>
-        <p class="row-title"></p>
-        <div class="row-meta">
-          <span class="badge badge-neutral exp-cat"></span>
-          <span class="muted tabular-nums exp-date" style="font-size: 0.75rem;"></span>
-          <span class="muted tabular-nums exp-fx hidden" style="font-size: 0.72rem;"></span>
+  <button type="button" class="loan-card expense-card card-textured clickable-card">
+    <div class="loan-card-top">
+      <div class="row-left">
+        <span class="squircle loan-squircle"></span>
+        <div class="loan-copy">
+          <span class="row-title exp-title"></span>
+          <div class="loan-meta">
+            <span class="badge badge-neutral exp-cat"></span>
+            <span class="muted tabular-nums exp-date"></span>
+          </div>
         </div>
       </div>
+      <div class="loan-right">
+        <span class="row-amount tabular-nums loan-amt exp-amt"></span>
+        <span class="material-symbols-outlined loan-chevron" aria-hidden="true">chevron_right</span>
+      </div>
     </div>
-    <div class="row-actions">
-      <span class="row-amount tabular-nums exp-amt"></span>
-      <button type="button" class="btn btn-secondary btn-sm exp-edit">Edit</button>
-      <button type="button" class="btn btn-danger-ghost btn-sm exp-del">Delete</button>
-    </div>
-  </div>
+  </button>
 </template>
 
 <template id="expense-modal-tpl">
@@ -207,40 +205,5 @@
       <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
       <button type="submit" class="btn btn-primary modal-submit">Save Expense</button>
     </div>
-  </form>
-</template>
-
-<template id="recurring-modal-tpl">
-  <div class="form-stack">
-    <div class="field-head">
-      <span class="field-hint" id="rec-subtitle">Templates</span>
-      <button type="button" class="btn btn-primary btn-sm" id="add-recurring-btn">+ Add Recurring</button>
-    </div>
-    <div id="rec-body"></div>
-  </div>
-</template>
-
-<template id="recurring-add-tpl">
-  <form class="form-stack" novalidate>
-    <div class="alert alert-error hidden" role="alert"></div>
-    <div class="field">
-      <label for="rec-title">Bill Title</label>
-      <input id="rec-title" type="text" placeholder="e.g. Hostel Seat Rent" required />
-    </div>
-    <div class="grid-2-tight">
-      <div class="field">
-        <label for="rec-amt" id="rec-amt-label">Amount</label>
-        <input id="rec-amt" type="text" inputmode="decimal" class="tabular-nums" placeholder="3500.00" required />
-      </div>
-      <div class="field">
-        <label for="rec-day">Day of Month (1-31)</label>
-        <input id="rec-day" type="number" min="1" max="31" value="5" required />
-      </div>
-    </div>
-    <div class="field">
-      <label for="rec-cat">Category</label>
-      <select id="rec-cat"></select>
-    </div>
-    <button type="submit" class="btn btn-primary btn-block">Save Recurring Bill</button>
   </form>
 </template>

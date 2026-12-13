@@ -7,6 +7,10 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get('/', (req, res) => {
+  if (!req.user?.is_admin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+
   const rawLimit = Number(req.query.limit || 40);
   const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 40;
 

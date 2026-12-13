@@ -78,23 +78,7 @@
   </div>
 </div>
 
-<!-- 3. First-time User Onboarding Guide -->
-<section id="empty-guide" class="empty-guide hidden">
-  <div class="sec-head">
-    <div>
-      <h2 class="sec-title">Start in 3 simple steps</h2>
-      <p class="sec-sub">Set your monthly limit, log spending, or create a group.</p>
-    </div>
-    <button type="button" class="chip-btn main" id="guide-budget-btn">Set Monthly Budget</button>
-  </div>
-  <div class="guide-grid">
-    <div class="guide-step"><span class="guide-num">STEP 1</span><strong>Set monthly budget</strong><span class="item-sub">Get safe daily spend limits.</span></div>
-    <div class="guide-step"><span class="guide-num">STEP 2</span><strong>Log expenses &amp; goals</strong><span class="item-sub">Track purchases and savings.</span></div>
-    <div class="guide-step"><span class="guide-num">STEP 3</span><strong>Split &amp; track IOUs</strong><span class="item-sub">Keep roommate balances fair.</span></div>
-  </div>
-</section>
-
-<!-- 4. Needs Your Action -->
+<!-- 3. Needs Your Action -->
 <section id="needs-action-section" class="hidden">
   <div class="sec-head">
     <div>
@@ -111,9 +95,11 @@
   <section>
     <div class="sec-head">
       <h2 class="sec-title">Upcoming &amp; Goals</h2>
-      <button type="button" class="pill-count" data-nav="more">Manage</button>
+      <button type="button" class="pill-count" id="home-new-goal-btn">+ New Goal</button>
     </div>
-    <div class="stack-cards" id="upcoming-list"></div>
+    <div id="upcoming-tray" class="section-tray">
+      <div class="stack-cards" id="upcoming-list"></div>
+    </div>
   </section>
 
   <section>
@@ -121,7 +107,9 @@
       <h2 class="sec-title">Recent Activity</h2>
       <button type="button" class="pill-count tabular-nums" id="recent-spent-pill" data-nav="personal">Spent</button>
     </div>
-    <div class="stack-cards" id="recent-list"></div>
+    <div class="section-tray">
+      <div class="stack-cards" id="recent-list"></div>
+    </div>
   </section>
 </div>
 
@@ -160,5 +148,23 @@
       <span class="field-hint">Includes 80% warning and 100% over-limit alerts.</span>
     </div>
     <button type="submit" class="btn btn-primary btn-block">Save Monthly Budget</button>
+  </form>
+</template>
+
+<template id="goal-form-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="new-goal-title">Goal Name</label>
+      <input id="new-goal-title" type="text" placeholder="e.g. Laptop Savings Goal" required maxlength="80" />
+    </div>
+    <div class="field">
+      <label for="new-goal-target" id="goal-target-label">Target Amount</label>
+      <input id="new-goal-target" type="text" class="tabular-nums" placeholder="50000.00" inputmode="decimal" required />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Create Goal</button>
+    </div>
   </form>
 </template>

@@ -4,9 +4,6 @@
     el,
     cloneTemplate,
     setFormError,
-    formatCents,
-    parseDollarsToCents,
-    getCurrencySymbol,
     setTimeZone,
     getTimeZone,
     populateMonthSelect,
@@ -58,7 +55,6 @@
     });
 
     openDialog('Change Password', form);
-    curInput.focus();
   }
 
   function openVerifyEmailModal(ctx) {
@@ -104,120 +100,93 @@
     openDialog('Verify Email', form);
   }
 
-  async function openSecurityModal(ctx) {
-    const body = el('div', { className: 'form-stack' }, el('p', { className: 'muted', textContent: 'Loading active sessions & audit trail...' }));
-    openDialog('Security, Sessions & Audit Log', body);
+  function formatSessionDevice(ua = '') {
+    const raw = String(ua || '');
+    const os = /Android/i.test(raw) ? 'Android' : /iPhone|iPad|iOS/i.test(raw) ? 'iPhone / iOS' : /Windows/i.test(raw) ? 'Windows' : /Mac/i.test(raw) ? 'macOS' : /Linux/i.test(raw) ? 'Linux' : 'Browser';
+    const browser = /Edg\//i.test(raw) ? 'Edge' : /Chrome\//i.test(raw) ? 'Chrome' : /Firefox\//i.test(raw) ? 'Firefox' : /Safari\//i.test(raw) ? 'Safari' : 'Session';
+    return `${os} · ${browser}`;
+  }
 
-    if (latestSessions.length === 0 && latestAuditLogs.length === 0) {
+  async function openSecurityModal(ctx) {
+    const isAdmin = Boolean(ctx.user?.is_admin);
+    const body = el('div', { className: 'form-stack' }, el('p', { className: 'muted', textContent: isAdmin ? 'Loading active sessions & audit trail...' : 'Loading active sessions...' }));
+    openDialog(isAdmin ? 'Sessions & Audit Log (Admin)' : 'Active Sessions', body);
+
+    if (latestSessions.length === 0 || (isAdmin && latestAuditLogs.length === 0)) {
       const [sessRes, auditRes] = await Promise.all([
         window.LedgerApi.getSessions().catch(() => ({ sessions: [] })),
-        window.LedgerApi.getAuditLogs(15).catch(() => ({ logs: [] })),
+        isAdmin ? window.LedgerApi.getAuditLogs(15).catch(() => ({ logs: [] })) : Promise.resolve({ logs: [] }),
       ]);
       latestSessions = Array.isArray(sessRes?.sessions) ? sessRes.sessions : [];
-      latestAuditLogs = Array.isArray(auditRes?.logs) ? auditRes.logs : [];
+      latestAuditLogs = isAdmin && Array.isArray(auditRes?.logs) ? auditRes.logs : [];
       const secBtn = document.getElementById('more-security-btn');
-      if (secBtn) secBtn.textContent = `Security & Sessions (${latestSessions.length})`;
+      if (secBtn) secBtn.textContent = `Active Sessions (${latestSessions.length})`;
     }
 
     const sessSection = el(
       'div',
       { className: 'form-stack', style: 'gap: 8px;' },
-      el('strong', { style: 'font-size: 0.875rem;', textContent: 'Active Sessions' }),
+      isAdmin ? el('strong', { style: 'font-size: 0.875rem;', textContent: 'Signed-in Devices' }) : null,
       latestSessions.length === 0
         ? el('p', { className: 'muted', style: 'margin: 0; font-size: 0.8125rem;', textContent: 'No active sessions recorded.' })
         : el(
             'div',
             { className: 'ledger-divide' },
             ...latestSessions.map((sess) => {
+              const deviceLabel = formatSessionDevice(sess.user_agent);
               const revokeBtn = !sess.is_current
                 ? el('button', {
                     type: 'button',
                     className: 'btn btn-danger-ghost btn-sm',
                     textContent: 'Revoke',
-                    onClick: async () => {
-                      revokeBtn.disabled = true;
-                      try {
-                        await window.LedgerApi.revokeSession(sess.session_ref);
-                        announce('Session signed out.', 'info');
-                        await ctx.refreshAll();
-                        closeDialog();
-                      } catch (err) {
-                        announce(err.message || 'Could not revoke session.', 'error');
-                        revokeBtn.disabled = false;
-                      }
+                    onClick: () => {
+                      confirmDialog({
+                        title: 'Sign Out Session?',
+                        message: `Sign out ${deviceLabel} (${sess.ip_address})? That device will need to log in again.`,
+                        confirmLabel: 'Revoke Session',
+                        confirmBusyLabel: 'Revoking...',
+                        onCancel: () => openSecurityModal(ctx),
+                        onConfirm: async () => {
+                          await window.LedgerApi.revokeSession(sess.session_ref);
+                          latestSessions = latestSessions.filter((s) => s.session_ref !== sess.session_ref);
+                          const secBtn = document.getElementById('more-security-btn');
+                          if (secBtn) secBtn.textContent = `Active Sessions (${latestSessions.length})`;
+                          announce('Session signed out.', 'info');
+                          await ctx.refreshAll();
+                        },
+                      });
                     },
                   })
                 : el('span', { className: 'badge badge-confirmed', textContent: 'Current' });
 
               return el(
                 'div',
-                { className: 'sub-tile', style: 'padding: 10px 0;' },
-                el('div', {}, el('strong', { style: 'font-size: 0.8125rem;', textContent: (sess.user_agent || 'Browser').slice(0, 50) }), el('div', { className: 'muted tabular-nums', style: 'font-size: 0.75rem;', textContent: `${sess.ip_address} · ${sess.last_seen_at}` })),
+                { className: 'sub-tile', style: 'padding: 10px 12px;' },
+                el('div', { title: sess.user_agent || '' }, el('strong', { style: 'font-size: 0.8125rem;', textContent: deviceLabel }), el('div', { className: 'muted tabular-nums', style: 'font-size: 0.75rem;', textContent: `${sess.ip_address} · ${sess.last_seen_at}` })),
                 revokeBtn
               );
             })
           )
     );
 
-    const auditSection = el(
-      'details',
-      { className: 'drawer-section' },
-      el('summary', { className: 'drawer-summary', textContent: `Recent Ledger Audit Trail (${latestAuditLogs.length})` }),
-      latestAuditLogs.length === 0
-        ? el('p', { className: 'muted', style: 'margin: 8px 0 0 0; font-size: 0.75rem;', textContent: 'No audit entries yet.' })
-        : el(
-            'div',
-            { className: 'form-stack', style: 'gap: 6px; margin-top: 8px;' },
-            ...latestAuditLogs.map((log) =>
-              el('div', { className: 'sub-tile', style: 'font-size: 0.75rem; padding: 6px 10px;' }, el('span', { style: 'font-weight: 600;', textContent: `${log.action} · ${log.entity_type} #${log.entity_id}` }), el('span', { className: 'muted tabular-nums', textContent: log.created_at }))
-            )
-          )
-    );
+    const auditSection = isAdmin
+      ? el(
+          'details',
+          { className: 'drawer-section' },
+          el('summary', { className: 'drawer-summary', textContent: `Recent Ledger Audit Trail (${latestAuditLogs.length})` }),
+          latestAuditLogs.length === 0
+            ? el('p', { className: 'muted', style: 'margin: 8px 0 0 0; font-size: 0.75rem;', textContent: 'No audit entries yet.' })
+            : el(
+                'div',
+                { className: 'form-stack', style: 'gap: 6px; margin-top: 8px;' },
+                ...latestAuditLogs.map((log) =>
+                  el('div', { className: 'sub-tile', style: 'font-size: 0.75rem; padding: 6px 10px;' }, el('span', { style: 'font-weight: 600;', textContent: `${log.action} · ${log.entity_type} #${log.entity_id}` }), el('span', { className: 'muted tabular-nums', textContent: log.created_at }))
+                )
+              )
+        )
+      : null;
 
-    body.replaceChildren(sessSection, auditSection);
-  }
-
-  function openGoalModal(ctx, existingGoal = null) {
-    const isEdit = Boolean(existingGoal);
-    const form = cloneTemplate('goal-form-tpl');
-    const errorBox = form.querySelector('.alert-error');
-    const titleInput = form.querySelector('#new-goal-title');
-    const targetInput = form.querySelector('#new-goal-target');
-    const submitBtn = form.querySelector('.modal-submit');
-
-    form.querySelector('#goal-target-label').textContent = `Target Amount (${getCurrencySymbol()})`;
-    if (isEdit) {
-      titleInput.value = existingGoal.title;
-      targetInput.value = (Number(existingGoal.target_cents) / 100).toFixed(2);
-      submitBtn.textContent = 'Update Goal';
-    }
-
-    form.querySelector('.modal-cancel').addEventListener('click', () => closeDialog());
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      setFormError(errorBox, '');
-      const title = titleInput.value.trim();
-      if (!title) return setFormError(errorBox, 'Please enter a goal name.');
-      const targetCents = parseDollarsToCents(targetInput.value, { allowZero: false });
-      if (!Number.isInteger(targetCents) || targetCents <= 0) return setFormError(errorBox, 'Enter a valid target amount greater than 0.');
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Saving...';
-      try {
-        if (isEdit) await window.LedgerApi.updateGoal(existingGoal.id, { title, target_cents: targetCents });
-        else await window.LedgerApi.createGoal({ title, target_cents: targetCents });
-        closeDialog();
-        announce(isEdit ? `Goal "${title}" updated` : `Goal "${title}" created`, 'success');
-        await ctx.refreshAll();
-      } catch (err) {
-        setFormError(errorBox, err.message || 'Could not save goal.');
-        submitBtn.disabled = false;
-        submitBtn.textContent = isEdit ? 'Update Goal' : 'Create Goal';
-      }
-    });
-
-    openDialog(isEdit ? 'Edit Savings Goal' : 'New Savings Goal', form);
-    titleInput.focus();
+    body.replaceChildren(...[sessSection, auditSection].filter(Boolean));
   }
 
   async function loadMorePage(ctx) {
@@ -252,87 +221,17 @@
     // Only admins see Demo & Reset Tools
     document.getElementById('demo-tools-drawer').classList.toggle('hidden', !user.is_admin);
 
-    // Fetch Goals immediately; fetch Sessions/Audit in background so page stays snappy.
-    const goalsRes = await window.LedgerApi.getGoals(month).catch(() => ({ goals: [], savedThisMonthCents: 0 }));
+    // Fetch Sessions (and Audit only for admins) in background.
+    const isAdmin = Boolean(user.is_admin);
     Promise.all([
       window.LedgerApi.getSessions().catch(() => ({ sessions: [] })),
-      window.LedgerApi.getAuditLogs(15).catch(() => ({ logs: [] })),
+      isAdmin ? window.LedgerApi.getAuditLogs(15).catch(() => ({ logs: [] })) : Promise.resolve({ logs: [] }),
     ]).then(([sessRes, auditRes]) => {
       latestSessions = Array.isArray(sessRes?.sessions) ? sessRes.sessions : [];
-      latestAuditLogs = Array.isArray(auditRes?.logs) ? auditRes.logs : [];
+      latestAuditLogs = isAdmin && Array.isArray(auditRes?.logs) ? auditRes.logs : [];
       const secBtn = document.getElementById('more-security-btn');
-      if (secBtn) secBtn.textContent = `Security & Sessions (${latestSessions.length})`;
+      if (secBtn) secBtn.textContent = `Active Sessions (${latestSessions.length})`;
     });
-
-    const goals = Array.isArray(goalsRes?.goals) ? goalsRes.goals : [];
-    const deposits = Array.isArray(goalsRes?.recentContributions) ? goalsRes.recentContributions : [];
-    document.getElementById('goals-saved-sub').textContent = `${formatCents(goalsRes?.savedThisMonthCents || 0)} set aside in ${month}`;
-    document.getElementById('new-goal-btn').classList.toggle('hidden', goals.length === 0);
-    document.getElementById('goals-empty').classList.toggle('hidden', goals.length > 0);
-
-    const goalsList = document.getElementById('goals-list');
-    goalsList.classList.toggle('hidden', goals.length === 0);
-    goalsList.replaceChildren(
-      ...goals.map((goal) => {
-        const row = cloneTemplate('goal-row-tpl');
-        row.querySelector('.goal-title').textContent = goal.title;
-        const badge = row.querySelector('.goal-pct-badge');
-        badge.className = `badge ${goal.achieved ? 'badge-confirmed' : 'badge-neutral'} tabular-nums goal-pct-badge`;
-        badge.textContent = goal.achieved ? 'Achieved!' : `${goal.percent}%`;
-        row.querySelector('.goal-sub').textContent = `${formatCents(goal.saved_cents)} saved of ${formatCents(goal.target_cents)}`;
-        row.querySelector('.goal-fill').style.width = `${goal.percent}%`;
-
-        row.querySelector('.goal-save-btn').addEventListener('click', () => window.LedgerQuickAdd?.open('goal', ctx, goal.id));
-        row.querySelector('.goal-edit-btn').addEventListener('click', () => openGoalModal(ctx, goal));
-
-        const delBtn = row.querySelector('.goal-del-btn');
-        delBtn.addEventListener('click', () => {
-          confirmDialog({
-            title: 'Delete Savings Goal?',
-            message: `Delete "${goal.title}" and its saved progress (${formatCents(goal.saved_cents)})?`,
-            confirmLabel: 'Delete Goal',
-            onConfirm: async () => {
-              await window.LedgerApi.deleteGoal(goal.id);
-              announce(`Deleted goal "${goal.title}"`, 'info');
-              await ctx.refreshAll();
-            },
-          });
-        });
-        return row;
-      })
-    );
-
-    const depSection = document.getElementById('deposits-section');
-    depSection.classList.toggle('hidden', deposits.length === 0);
-    document.getElementById('deposits-title').textContent = `Deposits in ${month}`;
-    document.getElementById('deposits-list').replaceChildren(
-      ...deposits.map((dep) => {
-        const undoBtn = el('button', {
-          type: 'button',
-          className: 'btn btn-danger-ghost btn-sm',
-          textContent: 'Undo',
-          onClick: () => {
-            confirmDialog({
-              title: 'Undo Deposit?',
-              message: `Undo the ${formatCents(dep.amount_cents)} deposit for "${dep.goal_title || 'Goal Deposit'}"?`,
-              confirmLabel: 'Undo Deposit',
-              confirmBusyLabel: 'Undoing...',
-              onConfirm: async () => {
-                await window.LedgerApi.deleteGoalContribution(dep.id);
-                announce('Deposit undone.', 'info');
-                await ctx.refreshAll();
-              },
-            });
-          },
-        });
-        return el(
-          'div',
-          { className: 'sub-tile' },
-          el('div', {}, el('strong', { style: 'font-size: 13px;', textContent: dep.goal_title || 'Goal Deposit' }), el('div', { className: 'muted tabular-nums', style: 'font-size: 11.5px;', textContent: `${dep.contributed_date}${dep.note ? ` · ${dep.note}` : ''}` })),
-          el('div', { className: 'row-actions' }, el('span', { className: 'tabular-nums text-positive', style: 'font-weight: 700;', textContent: `+${formatCents(dep.amount_cents)}` }), undoBtn)
-        );
-      })
-    );
   }
 
   function mount(panel, ctx) {
@@ -340,8 +239,6 @@
     panel.querySelector('#more-pw-btn').addEventListener('click', openChangePasswordModal);
     panel.querySelector('#more-verify-btn').addEventListener('click', () => openVerifyEmailModal(ctx));
     panel.querySelector('#more-security-btn').addEventListener('click', () => openSecurityModal(ctx));
-    panel.querySelector('#new-goal-btn').addEventListener('click', () => openGoalModal(ctx));
-    panel.querySelector('#empty-new-goal-btn').addEventListener('click', () => openGoalModal(ctx));
 
     panel.querySelector('#more-month-select').addEventListener('change', async (e) => {
       if (!/^\d{4}-\d{2}$/.test(e.target.value)) return;
