@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updatePendingBadge,
     openDialog,
     closeDialog,
+    confirmDialog,
     announce,
   } = window.LedgerUtils;
 
@@ -32,7 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function fetchViewHtml(viewName) {
     if (!htmlCache.has(viewName)) {
-      const promise = fetch(`/views/${viewName}.html?v=20261212-v2`, { credentials: 'same-origin' })
+      const promise = fetch(`/views/${viewName}.html?v=20261213-v33`, { credentials: 'same-origin' })
         .then((res) => {
           if (!res.ok) throw new Error(`Unable to load ${viewName} view`);
           return res.text();
@@ -309,24 +310,47 @@ document.addEventListener('DOMContentLoaded', async () => {
         const actionBtns = [];
 
         if (n.type === 'approval' && n.groupId && n.expenseId) {
+          const detailsBtn = el('button', {
+            type: 'button',
+            className: 'chip-btn',
+            textContent: 'Details',
+            onClick: () => window.LedgerViews.groups?.openBillById?.(n.groupId, n.expenseId, ctx),
+          });
           const approveBtn = el('button', {
             type: 'button',
             className: 'chip-btn main',
             textContent: '✓ Approve',
-            onClick: async () => {
-              approveBtn.disabled = true;
-              try {
-                await window.LedgerApi.confirmSharedExpense(n.groupId, n.expenseId, 'confirmed');
-                announce(`Approved "${n.title.replace(/^Approve\s+"|"$/g, '')}"`, 'success');
-                await openNotificationsModal();
-                await ctx.refreshAll();
-              } catch (err) {
-                announce(err?.message || 'Could not approve bill.', 'error');
-                approveBtn.disabled = false;
-              }
+            onClick: () => {
+              confirmDialog({
+                title: 'Approve Your Share?',
+                message: `${n.title} - ${n.detail}?`,
+                confirmLabel: 'Approve Share',
+                confirmBusyLabel: 'Approving...',
+                confirmClass: 'btn btn-primary',
+                onCancel: () => openNotificationsModal(),
+                onConfirm: async () => {
+                  await window.LedgerApi.confirmSharedExpense(n.groupId, n.expenseId, 'confirmed');
+                  announce(`Approved "${n.title.replace(/^Approve\s+"|"$/g, '')}"`, 'success');
+                  await ctx.refreshAll();
+                  await openNotificationsModal();
+                },
+              });
             },
           });
-          actionBtns.push(approveBtn);
+          actionBtns.push(detailsBtn, approveBtn);
+        } else if (n.type === 'group_loan' && n.qrToken) {
+          const reviewBtn = el('button', {
+            type: 'button',
+            className: 'chip-btn main',
+            textContent: 'Review & Approve',
+            onClick: async () => {
+              if (n.groupId) ctx.state.selectedGroupId = n.groupId;
+              closeDialog();
+              await ctx.navigate('groups');
+              await window.LedgerViews.groups?.openLoanToken?.(n.qrToken, ctx);
+            },
+          });
+          actionBtns.push(reviewBtn);
         } else if (n.type === 'recurring') {
           const logBtn = el('button', {
             type: 'button',
@@ -348,14 +372,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           actionBtns.push(logBtn);
         }
 
-        if (n.type !== 'recurring') {
+        if (n.type !== 'recurring' && n.type !== 'group_loan') {
           actionBtns.push(
             el('button', {
               type: 'button',
               className: n.type === 'approval' ? 'chip-btn' : 'chip-btn main',
               textContent: 'Open',
               onClick: async () => {
-                if (n.groupId) ctx.state.selectedGroupId = n.groupId;
+                if (n.groupId) {
+                  ctx.state.selectedGroupId = n.groupId;
+                  ctx.state.groupsViewMode = 'detail';
+                }
                 closeDialog();
                 await ctx.navigate(n.view || 'overview');
               },
@@ -510,7 +537,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   window.addEventListener('hashchange', () => {
     if (!ctx.user) return;
-    const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+    const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
     if (VIEWS.includes(raw) && raw !== ctx.activeView) {
       navigate(raw, { fromHashChange: true, focus: true });
     }
@@ -530,8 +557,42 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerForm.classList.toggle('hidden', isLogin);
   }
 
-  tabLogin?.addEventListener('click', () => setAuthTab('login'));
-  tabRegister?.addEventListener('click', () => setAuthTab('register'));
+  let signupOtpSent = false;
+  const regStatusBox = document.getElementById('register-status');
+  const regOtpBox = document.getElementById('register-otp-box');
+  const regCodeInput = document.getElementById('register-code');
+  const regSubmitBtn = document.getElementById('register-submit-btn');
+
+  function setSignupStep(otpActive, statusMsg = '') {
+    signupOtpSent = Boolean(otpActive);
+    const nameIn = document.getElementById('register-name');
+    const emailIn = document.getElementById('register-email');
+    const pwIn = document.getElementById('register-password');
+    if (nameIn) nameIn.readOnly = signupOtpSent;
+    if (emailIn) emailIn.readOnly = signupOtpSent;
+    if (pwIn) pwIn.readOnly = signupOtpSent;
+    regOtpBox?.classList.toggle('hidden', !signupOtpSent);
+    if (regCodeInput) {
+      regCodeInput.required = signupOtpSent;
+      if (!signupOtpSent) regCodeInput.value = '';
+    }
+    if (regStatusBox) {
+      regStatusBox.textContent = statusMsg;
+      regStatusBox.classList.toggle('hidden', !signupOtpSent || !statusMsg);
+    }
+    if (regSubmitBtn) {
+      regSubmitBtn.textContent = signupOtpSent ? 'Verify & Create Account' : 'Send Verification Code';
+    }
+  }
+
+  tabLogin?.addEventListener('click', () => {
+    setSignupStep(false);
+    setAuthTab('login');
+  });
+  tabRegister?.addEventListener('click', () => {
+    setSignupStep(false);
+    setAuthTab('register');
+  });
 
   authView?.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-toggle-password]');
@@ -559,8 +620,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       loginForm.reset();
       renderAuthShell(user);
-      const rawHash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+      const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
       await navigate(VIEWS.includes(rawHash) ? rawHash : 'overview', { focus: true, replaceHistory: true });
+      await checkPendingQrLoanToken();
     } catch (err) {
       setFormError(authError, err?.message || 'Unable to log in.');
     } finally {
@@ -568,12 +630,64 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  document.getElementById('register-edit-btn')?.addEventListener('click', () => {
+    setFormError(authError, '');
+    setSignupStep(false);
+    document.getElementById('register-email')?.focus();
+  });
+
+  document.getElementById('register-resend-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    setFormError(authError, '');
+    btn.disabled = true;
+    try {
+      const formData = new FormData(registerForm);
+      const res = await window.LedgerApi.sendSignupCode({
+        name: formData.get('name'),
+        email: formData.get('email'),
+        password: formData.get('password'),
+      });
+      setSignupStep(true, res?.message || 'Verification code sent.');
+    } catch (err) {
+      setFormError(authError, err?.message || 'Unable to resend code.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   registerForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     setFormError(authError, '');
-    const submitBtn = registerForm.querySelector('button[type="submit"]');
+    const submitBtn = regSubmitBtn || registerForm.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
     const formData = new FormData(registerForm);
+
+    if (!signupOtpSent) {
+      submitBtn.textContent = 'Sending code...';
+      try {
+        const res = await window.LedgerApi.sendSignupCode({
+          name: formData.get('name'),
+          email: formData.get('email'),
+          password: formData.get('password'),
+        });
+        setSignupStep(true, res?.message || 'Enter the 6-digit verification code sent to your email.');
+        regCodeInput?.focus({ preventScroll: true });
+      } catch (err) {
+        setFormError(authError, err?.message || 'Unable to send verification code.');
+        setSignupStep(false);
+      } finally {
+        submitBtn.disabled = false;
+      }
+      return;
+    }
+
+    const code = String(formData.get('verification_code') || '').trim();
+    if (!/^\d{6}$/.test(code)) {
+      submitBtn.disabled = false;
+      return setFormError(authError, 'Enter the 6-digit verification code from your email.');
+    }
+
+    submitBtn.textContent = 'Verifying...';
     let timezone = 'UTC';
     try {
       timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -583,20 +697,39 @@ document.addEventListener('DOMContentLoaded', async () => {
         name: formData.get('name'),
         email: formData.get('email'),
         password: formData.get('password'),
+        verification_code: code,
         currency: 'BDT',
         timezone,
       });
+      setSignupStep(false);
       registerForm.reset();
       renderAuthShell(user);
       await navigate('overview', { focus: true, replaceHistory: true });
     } catch (err) {
-      setFormError(authError, err?.message || 'Unable to create account.');
+      setFormError(authError, err?.message || 'Unable to verify code.');
+      if (regSubmitBtn) regSubmitBtn.textContent = 'Verify & Create Account';
     } finally {
       submitBtn.disabled = false;
     }
   });
 
-  document.getElementById('forgot-password-btn')?.addEventListener('click', () => {
+  document.getElementById('google-signin-btn')?.addEventListener('click', async () => {
+    setFormError(authError, '');
+    try {
+      const providers = await window.LedgerApi.getAuthProviders();
+      if (!providers?.google) {
+        return setFormError(
+          authError,
+          'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.'
+        );
+      }
+      window.location.href = '/api/auth/google';
+    } catch {
+      window.location.href = '/api/auth/google';
+    }
+  });
+
+  function openForgotPasswordDialog(prefillToken = '') {
     const form = cloneTemplate('forgot-pw-tpl');
     const errorBox = form.querySelector('.alert-error');
     const statusBox = form.querySelector('.alert-success');
@@ -606,6 +739,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const requestBtn = form.querySelector('#fp-request-btn');
     const submitBtn = form.querySelector('button[type="submit"]');
 
+    if (prefillToken) {
+      tokenInput.value = prefillToken;
+    }
+
     requestBtn.addEventListener('click', async () => {
       setFormError(errorBox, '');
       statusBox.classList.add('hidden');
@@ -613,7 +750,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       requestBtn.disabled = true;
       try {
         const res = await window.LedgerApi.forgotPassword(emailInput.value.trim());
-        statusBox.textContent = res.message || 'Reset instructions queued.';
+        statusBox.textContent = res.message || 'Reset instructions sent.';
         statusBox.classList.remove('hidden');
       } catch (err) {
         setFormError(errorBox, err.message || 'Request failed.');
@@ -640,7 +777,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     openDialog('Recover Password', form);
+  }
+
+  document.getElementById('forgot-password-btn')?.addEventListener('click', () => {
+    openForgotPasswordDialog('');
   });
+
+  function extractQrLoanToken() {
+    const fromSearch = new URLSearchParams(window.location.search).get('loan_token');
+    if (fromSearch) return fromSearch.trim();
+    const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
+    return new URLSearchParams(hashQuery).get('loan_token')?.trim() || '';
+  }
+
+  async function checkPendingQrLoanToken() {
+    const token = extractQrLoanToken();
+    if (!token || !ctx.user) return;
+    if (window.history?.replaceState) {
+      window.history.replaceState(null, '', '#groups');
+    }
+    await navigate('groups', { focus: false, replaceHistory: true });
+    await window.LedgerViews.groups?.openLoanToken?.(token, ctx);
+  }
 
   // Initial Startup
   await Promise.all([
@@ -657,12 +815,50 @@ document.addEventListener('DOMContentLoaded', async () => {
       }),
     window.LedgerApi.me()
       .then(async ({ user }) => {
+        const searchParams = new URLSearchParams(window.location.search);
+        const hashParts = window.location.hash.split('?');
+        const hashParams = new URLSearchParams(hashParts[1] || '');
+        const oauthError = searchParams.get('oauth_error');
+        const verifyToken = searchParams.get('verify_token');
+        const resetToken = searchParams.get('reset_token');
+        const gmailStatusParam = hashParams.get('gmail');
+        const gmailErrorParam = hashParams.get('gmail_error');
+
+        if (verifyToken) {
+          try {
+            await window.LedgerApi.confirmEmailVerification(verifyToken);
+            announce('Email verified successfully!', 'success');
+          } catch (err) {
+            announce(err?.message || 'Verification link invalid or expired.', 'error');
+          }
+          if (window.history?.replaceState) {
+            window.history.replaceState(null, '', user ? '#overview' : '/');
+          }
+        }
+
         if (user) {
           renderAuthShell(user);
-          const rawHash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+          const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
           await navigate(VIEWS.includes(rawHash) ? rawHash : 'overview', { focus: false, replaceHistory: true });
+          if (gmailStatusParam === 'connected') {
+            announce('Gmail connected! You can now sync emails.', 'success');
+          } else if (gmailErrorParam) {
+            announce(`Gmail connection issue: ${gmailErrorParam.replace(/_/g, ' ')}`, 'error');
+          }
+          await checkPendingQrLoanToken();
         } else {
           renderAuthShell(null);
+          if (oauthError) {
+            const msgMap = {
+              google_not_configured: 'Google Sign-In is not configured yet (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET in .env).',
+              access_denied: 'Google sign-in was cancelled.',
+              invalid_state: 'OAuth session expired. Please try again.',
+            };
+            setFormError(authError, msgMap[oauthError] || `Google Sign-In failed (${oauthError}).`);
+          }
+          if (resetToken) {
+            openForgotPasswordDialog(resetToken);
+          }
         }
       })
       .catch(() => renderAuthShell(null)),

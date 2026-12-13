@@ -49,7 +49,14 @@ test('migrations, security headers, request IDs, and health probes work', async 
   const migrations = db.prepare('SELECT id FROM schema_migrations ORDER BY id ASC').all();
   assert.deepEqual(
     migrations.map((m) => m.id),
-    ['001_initial_schema.sql', '002_production_hardening.sql', '003_admin_role.sql']
+    [
+      '001_initial_schema.sql',
+      '002_production_hardening.sql',
+      '003_admin_role.sql',
+      '004_group_qr_loans.sql',
+      '005_google_gmail_sync.sql',
+      '006_signup_otp_verifications.sql',
+    ]
   );
 
   const live = await fetch(`${baseUrl}/api/health/live`);
@@ -63,7 +70,7 @@ test('migrations, security headers, request IDs, and health probes work', async 
   assert.equal(ready.status, 200);
   const readyJson = await ready.json();
   assert.equal(readyJson.status, 'ready');
-  assert.equal(readyJson.latestMigration, '003_admin_role.sql');
+  assert.equal(readyJson.latestMigration, '006_signup_otp_verifications.sql');
 });
 
 test('CSRF enforcement rejects missing or mismatched X-CSRF-Token on mutations', async () => {
@@ -299,7 +306,7 @@ test('Group RBAC, post-settlement locking, adjustment bills, and soft member lea
 
   const settleRes = await fetch(`${baseUrl}/api/settlements`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: member.cookie, 'X-CSRF-Token': member.csrfToken },
+    headers: { 'Content-Type': 'application/json', Cookie: owner.cookie, 'X-CSRF-Token': owner.csrfToken },
     body: JSON.stringify({
       group_id: group.id,
       payer_id: member.user.id,

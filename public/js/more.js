@@ -57,49 +57,6 @@
     openDialog('Change Password', form);
   }
 
-  function openVerifyEmailModal(ctx) {
-    const form = cloneTemplate('verify-email-tpl');
-    const errorBox = form.querySelector('.alert-error');
-    const statusBox = form.querySelector('.alert-success');
-    const reqBtn = form.querySelector('#req-verify-btn');
-    const tokenInput = form.querySelector('#verify-email-token');
-    const submitBtn = form.querySelector('button[type="submit"]');
-
-    reqBtn.addEventListener('click', async () => {
-      setFormError(errorBox, '');
-      statusBox.classList.add('hidden');
-      reqBtn.disabled = true;
-      try {
-        const res = await window.LedgerApi.requestEmailVerification();
-        statusBox.textContent = res.message || 'Verification token queued.';
-        statusBox.classList.remove('hidden');
-      } catch (err) {
-        setFormError(errorBox, err.message || 'Could not request token.');
-      } finally {
-        reqBtn.disabled = false;
-      }
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      setFormError(errorBox, '');
-      if (!tokenInput.value.trim()) return setFormError(errorBox, 'Enter your verification token.');
-      submitBtn.disabled = true;
-      try {
-        await window.LedgerApi.confirmEmailVerification(tokenInput.value.trim());
-        ctx.user.email_verified = true;
-        closeDialog();
-        announce('Email verified!', 'success');
-        await ctx.refreshAll();
-      } catch (err) {
-        setFormError(errorBox, err.message || 'Invalid or expired token.');
-        submitBtn.disabled = false;
-      }
-    });
-
-    openDialog('Verify Email', form);
-  }
-
   function formatSessionDevice(ua = '') {
     const raw = String(ua || '');
     const os = /Android/i.test(raw) ? 'Android' : /iPhone|iPad|iOS/i.test(raw) ? 'iPhone / iOS' : /Windows/i.test(raw) ? 'Windows' : /Mac/i.test(raw) ? 'macOS' : /Linux/i.test(raw) ? 'Linux' : 'Browser';
@@ -200,7 +157,6 @@
     verifiedBadge.className = `badge ${user.email_verified ? 'badge-confirmed' : 'badge-neutral'}`;
     verifiedBadge.textContent = user.email_verified ? 'Verified' : 'Unverified';
     document.getElementById('more-email').textContent = user.email || '';
-    document.getElementById('more-verify-btn').classList.toggle('hidden', Boolean(user.email_verified));
 
     // Populate Preferences Card
     populateMonthSelect(document.getElementById('more-month-select'), month);
@@ -232,12 +188,138 @@
       const secBtn = document.getElementById('more-security-btn');
       if (secBtn) secBtn.textContent = `Active Sessions (${latestSessions.length})`;
     });
+
+    renderGmailSection(ctx).catch(() => {});
+  }
+
+  function formatGmailAmount(cents, currency = 'BDT') {
+    if (!Number.isFinite(Number(cents))) return '';
+    const amount = (Number(cents) / 100).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return currency === 'BDT' ? `৳${amount}` : `${currency} ${amount}`;
+  }
+
+  async function renderGmailSection(ctx) {
+    const badge = document.getElementById('gmail-status-badge');
+    const notice = document.getElementById('gmail-notice');
+    const discBox = document.getElementById('gmail-disconnected-box');
+    const connBox = document.getElementById('gmail-connected-box');
+    const connectBtn = document.getElementById('gmail-connect-btn');
+    if (!badge || !discBox || !connBox) return;
+
+    try {
+      const status = await window.LedgerApi.getGmailStatus();
+
+      if (!status.googleConfigured) {
+        badge.className = 'badge badge-neutral';
+        badge.textContent = 'Unavailable';
+        notice.classList.add('hidden');
+        discBox.classList.remove('hidden');
+        connBox.classList.add('hidden');
+        connectBtn?.classList.add('hidden');
+        return;
+      }
+
+      connectBtn?.classList.remove('hidden');
+      notice.classList.add('hidden');
+
+      if (!status.connected) {
+        badge.className = 'badge badge-neutral';
+        badge.textContent = 'Not Connected';
+        discBox.classList.remove('hidden');
+        connBox.classList.add('hidden');
+        return;
+      }
+
+      badge.className = 'badge badge-confirmed';
+      badge.textContent = 'Connected';
+      discBox.classList.add('hidden');
+      connBox.classList.remove('hidden');
+
+      document.getElementById('gmail-email-label').textContent = status.gmailEmail || 'Gmail Account';
+      document.getElementById('gmail-last-sync-label').textContent = status.lastSyncedAt
+        ? `Last synced: ${status.lastSyncedAt}`
+        : 'Connected · Ready for first scan';
+
+      const recentWrap = document.getElementById('gmail-recent-wrap');
+      const recentList = document.getElementById('gmail-recent-list');
+      const items = Array.isArray(status.recentEmails) ? status.recentEmails : [];
+      if (items.length === 0) {
+        recentWrap.classList.add('hidden');
+        recentList.replaceChildren();
+      } else {
+        recentWrap.classList.remove('hidden');
+        recentList.replaceChildren(
+          ...items.map((item) => {
+            const isImported = item.status === 'imported';
+            const badgeLabel = isImported
+              ? item.is_subscription
+                ? 'Subscription'
+                : 'Expense'
+              : item.status === 'failed'
+                ? 'Failed'
+                : 'Ignored';
+            const badgeCls = isImported
+              ? 'badge-confirmed'
+              : item.status === 'failed'
+                ? 'badge-rejected'
+                : 'badge-neutral';
+
+            return el(
+              'div',
+              { className: 'sub-tile', style: 'padding: 8px 10px;' },
+              el(
+                'div',
+                { style: 'min-width: 0; flex: 1;' },
+                el(
+                  'div',
+                  { className: 'row-actions', style: 'gap: 6px; margin-bottom: 2px;' },
+                  el('span', { className: `badge ${badgeCls}`, textContent: badgeLabel }),
+                  item.amount_cents
+                    ? el('strong', {
+                        className: 'tabular-nums',
+                        style: 'font-size: 0.8125rem;',
+                        textContent: formatGmailAmount(item.amount_cents, item.currency),
+                      })
+                    : null
+                ),
+                el('div', {
+                  style: 'font-size: 0.8125rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+                  textContent: item.ai_summary || item.subject || 'Email scanned',
+                }),
+                el('div', {
+                  className: 'muted',
+                  style: 'font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+                  textContent: `${item.category ? `${item.category} · ` : ''}${item.sender || ''}`,
+                })
+              ),
+              isImported && item.expense_id
+                ? el('button', {
+                    type: 'button',
+                    className: 'btn btn-danger-ghost btn-sm',
+                    textContent: 'Undo',
+                    onClick: async () => {
+                      await window.LedgerApi.undoGmailSyncedItem(item.id);
+                      announce('Imported Gmail expense removed.', 'info');
+                      await ctx.refreshAll();
+                    },
+                  })
+                : null
+            );
+          })
+        );
+      }
+    } catch {
+      badge.className = 'badge badge-neutral';
+      badge.textContent = 'Unavailable';
+    }
   }
 
   function mount(panel, ctx) {
     panel.querySelector('#logout-btn').addEventListener('click', () => ctx.logout());
     panel.querySelector('#more-pw-btn').addEventListener('click', openChangePasswordModal);
-    panel.querySelector('#more-verify-btn').addEventListener('click', () => openVerifyEmailModal(ctx));
     panel.querySelector('#more-security-btn').addEventListener('click', () => openSecurityModal(ctx));
 
     panel.querySelector('#more-month-select').addEventListener('change', async (e) => {
@@ -289,6 +371,47 @@
         btn.disabled = false;
         btn.textContent = 'Reset Personal Data';
       }
+    });
+
+    panel.querySelector('#gmail-sync-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const rawMode = document.getElementById('gmail-sync-mode')?.value || 'new';
+      const isPrev = rawMode.startsWith('previous_');
+      const daysBack = isPrev ? Number(rawMode.split('_')[1] || 30) : 7;
+
+      btn.disabled = true;
+      btn.textContent = 'Scanning...';
+      try {
+        const res = await window.LedgerApi.syncGmail({
+          mode: isPrev ? 'previous' : 'new',
+          days_back: daysBack,
+          max_results: 15,
+        });
+        announce(
+          `Scanned ${res.scannedCount} email(s): imported ${res.importedCount} expense(s), ${res.subscriptionCount} subscription(s).`,
+          res.importedCount > 0 ? 'success' : 'info'
+        );
+        await ctx.refreshAll();
+      } catch (err) {
+        announce(err.message || 'Gmail sync failed.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sync Emails Now';
+      }
+    });
+
+    panel.querySelector('#gmail-disconnect-btn')?.addEventListener('click', () => {
+      confirmDialog({
+        title: 'Disconnect Gmail?',
+        message: 'LedgerHub will stop scanning your emails. Previously imported expenses stay untouched.',
+        confirmLabel: 'Disconnect',
+        confirmBusyLabel: 'Disconnecting...',
+        onConfirm: async () => {
+          await window.LedgerApi.disconnectGmail();
+          announce('Gmail disconnected.', 'info');
+          await ctx.refreshAll();
+        },
+      });
     });
   }
 

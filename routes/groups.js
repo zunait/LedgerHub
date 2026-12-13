@@ -26,6 +26,51 @@ function generateInviteCode() {
   return code;
 }
 
+function fetchGroupLoanRequests(db, groupId) {
+  return db
+    .prepare(
+      `SELECT
+         glr.id, glr.group_id, g.name AS group_name,
+         glr.lender_id, lender.name AS lender_name,
+         glr.borrower_id, borrower.name AS borrower_name,
+         glr.requested_by, reqUser.name AS requested_by_name,
+         glr.approver_id, appUser.name AS approver_name,
+         glr.amount_cents, glr.note, glr.qr_token,
+         glr.status, glr.approved_by, glr.approved_at, glr.created_at
+       FROM group_loan_requests glr
+       JOIN groups g ON g.id = glr.group_id
+       JOIN users lender ON lender.id = glr.lender_id
+       JOIN users borrower ON borrower.id = glr.borrower_id
+       JOIN users reqUser ON reqUser.id = glr.requested_by
+       JOIN users appUser ON appUser.id = glr.approver_id
+       WHERE glr.group_id = ?
+       ORDER BY CASE WHEN glr.status = 'pending' THEN 0 ELSE 1 END, glr.id DESC`
+    )
+    .all(groupId);
+}
+
+function fetchGroupLoanByToken(db, token) {
+  return db
+    .prepare(
+      `SELECT
+         glr.id, glr.group_id, g.name AS group_name,
+         glr.lender_id, lender.name AS lender_name,
+         glr.borrower_id, borrower.name AS borrower_name,
+         glr.requested_by, reqUser.name AS requested_by_name,
+         glr.approver_id, appUser.name AS approver_name,
+         glr.amount_cents, glr.note, glr.qr_token,
+         glr.status, glr.approved_by, glr.approved_at, glr.created_at
+       FROM group_loan_requests glr
+       JOIN groups g ON g.id = glr.group_id
+       JOIN users lender ON lender.id = glr.lender_id
+       JOIN users borrower ON borrower.id = glr.borrower_id
+       JOIN users reqUser ON reqUser.id = glr.requested_by
+       JOIN users appUser ON appUser.id = glr.approver_id
+       WHERE glr.qr_token = ?`
+    )
+    .get(token);
+}
+
 router.get('/', (req, res) => {
   const db = getDb();
   const rows = db
@@ -38,18 +83,36 @@ router.get('/', (req, res) => {
          g.created_by,
          g.created_at,
          gm.role AS my_role,
-         (SELECT COUNT(*) FROM group_members gm_all WHERE gm_all.group_id = g.id AND gm_all.left_at IS NULL) AS memberCount
+         (SELECT COUNT(*) FROM group_members gm_all WHERE gm_all.group_id = g.id AND gm_all.left_at IS NULL) AS memberCount,
+         (SELECT COUNT(*)
+            FROM shared_expense_splits ses
+            JOIN shared_expenses se ON se.id = ses.expense_id
+            WHERE se.group_id = g.id AND ses.user_id = ? AND se.voided_at IS NULL AND se.status = 'pending' AND ses.confirm_status = 'pending') AS pendingBills,
+         (SELECT COUNT(*)
+            FROM group_loan_requests glr
+            WHERE glr.group_id = g.id AND glr.approver_id = ? AND glr.status = 'pending') AS pendingLoans
        FROM groups g
        JOIN group_members gm ON gm.group_id = g.id
        WHERE gm.user_id = ? AND gm.left_at IS NULL
        ORDER BY g.created_at DESC, g.id DESC`
     )
-    .all(req.user.id);
+    .all(req.user.id, req.user.id, req.user.id);
 
-  const groups = rows.map((row) => ({
-    ...row,
-    memberCount: Number(row.memberCount),
-  }));
+  const groups = rows.map((row) => {
+    const { netMap } = computeGroupBalances(db, Number(row.id));
+    return {
+      id: row.id,
+      name: row.name,
+      invite_code: row.invite_code,
+      base_currency: row.base_currency,
+      created_by: row.created_by,
+      created_at: row.created_at,
+      my_role: row.my_role,
+      memberCount: Number(row.memberCount),
+      netCents: Number(netMap[req.user.id] || 0),
+      pendingCount: Number(row.pendingBills || 0) + Number(row.pendingLoans || 0),
+    };
+  });
 
   return res.json({ groups });
 });
@@ -201,6 +264,72 @@ router.get('/pending', (req, res) => {
   return res.json({ pendingApprovals });
 });
 
+router.get('/loan-requests/:token', (req, res) => {
+  const token = typeof req.params.token === 'string' ? req.params.token.trim() : '';
+  if (!token || token.length > 64) {
+    return res.status(400).json({ error: 'Invalid QR loan token' });
+  }
+
+  const db = getDb();
+  const row = fetchGroupLoanByToken(db, token);
+  if (!row) {
+    return res.status(404).json({ error: 'Group loan request not found' });
+  }
+
+  const access = requireGroupMembership(db, row.group_id, req.user.id);
+  if (access.error) {
+    return res.status(access.status).json({ error: access.error });
+  }
+
+  return res.json({ loanRequest: row });
+});
+
+router.post('/loan-requests/:token/respond', (req, res) => {
+  const token = typeof req.params.token === 'string' ? req.params.token.trim() : '';
+  const nextStatus = typeof req.body?.status === 'string' ? req.body.status.trim() : '';
+  if (!token || !['approved', 'rejected'].includes(nextStatus)) {
+    return res.status(400).json({ error: "status must be 'approved' or 'rejected'" });
+  }
+
+  const db = getDb();
+  const row = fetchGroupLoanByToken(db, token);
+  if (!row) {
+    return res.status(404).json({ error: 'Group loan request not found' });
+  }
+
+  const access = requireGroupMembership(db, row.group_id, req.user.id);
+  if (access.error) {
+    return res.status(access.status).json({ error: access.error });
+  }
+
+  if (Number(row.approver_id) !== req.user.id) {
+    return res.status(403).json({ error: `Only ${row.approver_name} can confirm this QR loan request` });
+  }
+  if (row.status !== 'pending') {
+    return res.status(409).json({ error: `This loan request is already ${row.status}` });
+  }
+
+  withTransaction(db, () => {
+    db.prepare(
+      `UPDATE group_loan_requests
+       SET status = ?, approved_by = ?, approved_at = datetime('now')
+       WHERE id = ? AND status = 'pending'`
+    ).run(nextStatus, req.user.id, row.id);
+
+    recordAuditLog(db, {
+      actorUserId: req.user.id,
+      entityType: 'group_loan_request',
+      entityId: row.id,
+      action: `qr_loan_${nextStatus}`,
+      before: { status: 'pending' },
+      after: { status: nextStatus, groupId: row.group_id, amountCents: row.amount_cents },
+      req,
+    });
+  });
+
+  return res.json({ loanRequest: fetchGroupLoanByToken(db, token) });
+});
+
 router.get('/:groupId', (req, res) => {
   const groupId = parsePositiveIntParam(req.params.groupId);
   if (!groupId) {
@@ -234,6 +363,7 @@ router.get('/:groupId', (req, res) => {
     .all(groupId);
 
   const expenses = fetchExpensesWithSplits(db, { groupId });
+  const loanRequests = fetchGroupLoanRequests(db, groupId);
 
   return res.json({
     group: {
@@ -244,7 +374,100 @@ router.get('/:groupId', (req, res) => {
     members,
     formerMembers,
     expenses,
+    loanRequests,
   });
+});
+
+router.post('/:groupId/loans', (req, res) => {
+  const groupId = parsePositiveIntParam(req.params.groupId);
+  if (!groupId) {
+    return res.status(400).json({ error: 'Invalid group ID' });
+  }
+
+  const friendId = parsePositiveIntParam(req.body?.friend_id);
+  const mode = req.body?.mode === 'lend' ? 'lend' : req.body?.mode === 'borrow' ? 'borrow' : null;
+  const amountCents = Number(req.body?.amount_cents);
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 160) : '';
+
+  if (!friendId || friendId === req.user.id) {
+    return res.status(400).json({ error: 'Choose another group member for this loan' });
+  }
+  if (!mode) {
+    return res.status(400).json({ error: "mode must be 'borrow' or 'lend'" });
+  }
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    return res.status(400).json({ error: 'amount_cents must be a positive integer' });
+  }
+
+  const db = getDb();
+  const access = requireGroupMembership(db, groupId, req.user.id);
+  if (access.error) {
+    return res.status(access.status).json({ error: access.error });
+  }
+
+  const friendAccess = db
+    .prepare('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ? AND left_at IS NULL')
+    .get(groupId, friendId);
+  if (!friendAccess) {
+    return res.status(404).json({ error: 'Selected friend is not an active member of this group' });
+  }
+
+  const lenderId = mode === 'borrow' ? friendId : req.user.id;
+  const borrowerId = mode === 'borrow' ? req.user.id : friendId;
+  const qrToken = crypto.randomBytes(12).toString('hex');
+
+  const insertedId = withTransaction(db, () => {
+    const resIns = db
+      .prepare(
+        `INSERT INTO group_loan_requests
+           (group_id, lender_id, borrower_id, requested_by, approver_id, amount_cents, note, qr_token)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(groupId, lenderId, borrowerId, req.user.id, friendId, amountCents, note, qrToken);
+    const id = Number(resIns.lastInsertRowid);
+    recordAuditLog(db, {
+      actorUserId: req.user.id,
+      entityType: 'group_loan_request',
+      entityId: id,
+      action: 'create',
+      after: { groupId, lenderId, borrowerId, amountCents },
+      req,
+    });
+    return id;
+  });
+
+  const loanRequest = fetchGroupLoanByToken(db, qrToken);
+  return res.status(201).json({ id: insertedId, loanRequest });
+});
+
+router.delete('/:groupId/loans/:loanId', (req, res) => {
+  const groupId = parsePositiveIntParam(req.params.groupId);
+  const loanId = parsePositiveIntParam(req.params.loanId);
+  if (!groupId || !loanId) {
+    return res.status(400).json({ error: 'Invalid group ID or loan request ID' });
+  }
+
+  const db = getDb();
+  const access = requireGroupMembership(db, groupId, req.user.id);
+  if (access.error) {
+    return res.status(access.status).json({ error: access.error });
+  }
+
+  const row = db
+    .prepare('SELECT id, requested_by, status FROM group_loan_requests WHERE id = ? AND group_id = ?')
+    .get(loanId, groupId);
+  if (!row) {
+    return res.status(404).json({ error: 'Group loan request not found' });
+  }
+  if (Number(row.requested_by) !== req.user.id) {
+    return res.status(403).json({ error: 'Only the requester can cancel this loan request' });
+  }
+  if (row.status !== 'pending') {
+    return res.status(409).json({ error: `Cannot cancel a loan request that is already ${row.status}` });
+  }
+
+  db.prepare('DELETE FROM group_loan_requests WHERE id = ?').run(loanId);
+  return res.json({ deleted: true });
 });
 
 router.post('/:groupId/expenses', (req, res) => {

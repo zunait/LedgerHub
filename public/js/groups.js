@@ -10,7 +10,7 @@
     parseDollarsToCents,
     getCurrencySymbol,
     getTodayDate,
-    makeIcon,
+    waveOverlay,
     openDialog,
     closeDialog,
     confirmDialog,
@@ -19,6 +19,8 @@
 
   let currentGroup = null;
   let currentMembers = [];
+  let currentBalances = [];
+  let currentHistory = [];
 
   function parseAmount(raw, allowZero = false) {
     try {
@@ -65,7 +67,10 @@
       submitBtn.textContent = 'Creating...';
       try {
         const res = await window.LedgerApi.createGroup({ name });
-        if (res.group) ctx.state.selectedGroupId = res.group.id;
+        if (res.group) {
+          ctx.state.selectedGroupId = res.group.id;
+          ctx.state.groupsViewMode = 'detail';
+        }
         closeDialog();
         announce(`Created group "${name}"`, 'success');
         await ctx.refreshAll();
@@ -99,7 +104,10 @@
       submitBtn.textContent = 'Joining...';
       try {
         const res = await window.LedgerApi.joinGroup({ invite_code: code });
-        if (res.group) ctx.state.selectedGroupId = res.group.id;
+        if (res.group) {
+          ctx.state.selectedGroupId = res.group.id;
+          ctx.state.groupsViewMode = 'detail';
+        }
         closeDialog();
         announce(`Joined "${res.group ? res.group.name : 'group'}"`, 'success');
         await ctx.refreshAll();
@@ -145,11 +153,191 @@
       }
     });
 
-    openDialog(`Add Member - ${currentGroup.name}`, form);
+    openDialog(`Add Friend to ${currentGroup.name}`, form);
+  }
+
+  function openGroupLoanModal(ctx) {
+    if (!currentGroup) return;
+    const otherMembers = currentMembers.filter((m) => m.id !== ctx.user?.id);
+    if (otherMembers.length === 0) {
+      announce('Add at least one friend to this group first.', 'info');
+      return openAddMemberModal(ctx);
+    }
+
+    const form = cloneTemplate('group-loan-tpl');
+    const errorBox = form.querySelector('.alert-error');
+    const borrowBtn = form.querySelector('#gloan-borrow-btn');
+    const lendBtn = form.querySelector('#gloan-lend-btn');
+    const friendLabel = form.querySelector('#gloan-friend-label');
+    const friendSelect = form.querySelector('#gloan-friend');
+    const amtInput = form.querySelector('#gloan-amount');
+    const noteInput = form.querySelector('#gloan-note');
+    const submitBtn = form.querySelector('.modal-submit');
+
+    let mode = 'borrow';
+    form.querySelector('#gloan-amt-label').textContent = `Amount (${getCurrencySymbol()})`;
+    friendSelect.replaceChildren(
+      ...otherMembers.map((m) => el('option', { value: String(m.id), textContent: m.name }))
+    );
+
+    const setMode = (next) => {
+      mode = next;
+      const isBorrow = next === 'borrow';
+      borrowBtn.classList.toggle('active', isBorrow);
+      lendBtn.classList.toggle('active', !isBorrow);
+      borrowBtn.setAttribute('aria-pressed', String(isBorrow));
+      lendBtn.setAttribute('aria-pressed', String(!isBorrow));
+      friendLabel.textContent = isBorrow ? 'Borrow From' : 'Lent To';
+    };
+    borrowBtn.addEventListener('click', () => setMode('borrow'));
+    lendBtn.addEventListener('click', () => setMode('lend'));
+    form.querySelector('.modal-cancel').addEventListener('click', () => closeDialog());
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setFormError(errorBox, '');
+      const cents = parseAmount(amtInput.value, false);
+      if (!cents) {
+        setFormError(errorBox, `Enter a valid amount greater than ${formatCents(0)}.`);
+        amtInput.focus();
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating...';
+      try {
+        const res = await window.LedgerApi.createGroupLoan(currentGroup.id, {
+          friend_id: Number(friendSelect.value),
+          mode,
+          amount_cents: cents,
+          note: noteInput.value.trim(),
+        });
+        closeDialog();
+        announce('QR loan request created.', 'success');
+        await ctx.refreshAll();
+        if (res?.loanRequest) openQrLoanModal(res.loanRequest, ctx);
+      } catch (err) {
+        setFormError(errorBox, err.message || 'Could not create loan request.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create QR Request';
+      }
+    });
+
+    openDialog('Friend Loan (QR Proof)', form);
+  }
+
+  function openQrLoanModal(loanReq, ctx) {
+    const isPending = loanReq.status === 'pending';
+    const isApproved = loanReq.status === 'approved';
+    const isApprover = Number(loanReq.approver_id) === ctx.user?.id;
+    const isRequester = Number(loanReq.requested_by) === ctx.user?.id;
+    const qrUrl = `${window.location.origin}/?loan_token=${encodeURIComponent(loanReq.qr_token)}#groups`;
+
+    const badgeCls = isApproved ? 'badge-confirmed' : isPending ? 'badge-pending' : 'badge-rejected';
+    const badgeText = isApproved ? 'QR Verified' : isPending ? 'Pending QR' : 'Declined';
+
+    const summaryCard = el(
+      'div',
+      { className: 'sub-tile', style: 'padding: 14px; align-items: center;' },
+      el(
+        'div',
+        { className: 'form-stack', style: 'gap: 4px;' },
+        el('div', { className: 'row-actions', style: 'gap: 8px;' }, el('strong', { textContent: `${loanReq.lender_name} -> ${loanReq.borrower_name}` }), el('span', { className: `badge ${badgeCls}`, textContent: badgeText })),
+        el('span', { className: 'muted', style: 'font-size: 0.8125rem;', textContent: isApproved && loanReq.approved_at ? `Verified by ${loanReq.approver_name} · ${formatShortDate(loanReq.approved_at, true)}` : `Waiting for ${loanReq.approver_name} to scan & confirm` })
+      ),
+      el('strong', { className: 'tabular-nums', style: 'font-size: 1.2rem; font-weight: 800;', textContent: formatCents(loanReq.amount_cents) })
+    );
+
+    const noteBox = el(
+      'div',
+      { className: 'loan-detail-note' },
+      el('div', { className: 'muted', style: 'font-size: 0.75rem; font-weight: 700; margin-bottom: 4px;', textContent: 'Loan Proof & Note' }),
+      el('p', { style: 'margin: 0; font-size: 0.875rem;', className: loanReq.note ? '' : 'muted', textContent: loanReq.note || 'No note added.' })
+    );
+
+    const qrSection = isPending && window.LedgerQr?.createQrSvg
+      ? el(
+          'div',
+          { className: 'qr-card-box' },
+          window.LedgerQr.createQrSvg(qrUrl, 176),
+          el('span', { className: 'muted', style: 'font-size: 0.78rem; text-align: center;', textContent: isApprover ? 'Confirm below to verify and add to Who Pays Whom.' : `Ask ${loanReq.approver_name} to scan this QR code or open Notifications.` }),
+          el('button', {
+            type: 'button',
+            className: 'btn btn-secondary btn-sm',
+            textContent: 'Copy QR Link',
+            onClick: async () => {
+              try {
+                await copyText(qrUrl);
+                announce('Copied QR verification link.', 'info');
+              } catch {
+                announce(qrUrl, 'info');
+              }
+            },
+          })
+        )
+      : null;
+
+    const actions = el('div', { className: 'modal-actions', style: 'justify-content: flex-end;' });
+    if (isPending && isApprover) {
+      const declineBtn = el('button', { type: 'button', className: 'btn btn-danger-ghost btn-sm', textContent: 'Decline' });
+      const approveBtn = el('button', { type: 'button', className: 'btn btn-primary btn-sm', textContent: '✓ Approve Loan' });
+      const respond = async (status) => {
+        declineBtn.disabled = approveBtn.disabled = true;
+        try {
+          await window.LedgerApi.respondGroupLoan(loanReq.qr_token, status);
+          closeDialog();
+          announce(status === 'approved' ? 'Loan verified and added to group balance!' : 'Loan request declined.', status === 'approved' ? 'success' : 'info');
+          await ctx.refreshAll();
+        } catch (err) {
+          announce(err.message || 'Could not update loan request.', 'error');
+          declineBtn.disabled = approveBtn.disabled = false;
+        }
+      };
+      approveBtn.addEventListener('click', () => respond('approved'));
+      declineBtn.addEventListener('click', () => respond('rejected'));
+      actions.append(declineBtn, approveBtn);
+    } else if (isPending && isRequester) {
+      actions.appendChild(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-danger-ghost btn-sm',
+          textContent: 'Cancel Request',
+          onClick: () => {
+            confirmDialog({
+              title: 'Cancel Loan Request?',
+              message: `Cancel the ${formatCents(loanReq.amount_cents)} QR loan request with ${loanReq.approver_name}?`,
+              confirmLabel: 'Cancel Request',
+              onCancel: () => openQrLoanModal(loanReq, ctx),
+              onConfirm: async () => {
+                await window.LedgerApi.cancelGroupLoan(loanReq.group_id, loanReq.id);
+                announce('Loan request cancelled.', 'info');
+                await ctx.refreshAll();
+              },
+            });
+          },
+        })
+      );
+    }
+
+    openDialog('Group Loan (QR Proof)', el('div', { className: 'form-stack' }, summaryCard, noteBox, qrSection, actions.childNodes.length ? actions : null));
+  }
+
+  async function openLoanToken(token, ctx) {
+    try {
+      const res = await window.LedgerApi.getGroupLoanByToken(token);
+      const loanRequest = res?.loanRequest;
+      if (!loanRequest) return;
+      ctx.state.selectedGroupId = loanRequest.group_id;
+      ctx.state.groupsViewMode = 'detail';
+      await ctx.refreshAll();
+      openQrLoanModal(loanRequest, ctx);
+    } catch (err) {
+      announce(err.message || 'Could not open QR loan request.', 'error');
+    }
   }
 
   function openSplitModal(ctx, adjustmentFor = null) {
     if (!currentGroup) return;
+    const isAdjustment = Boolean(adjustmentFor);
     const form = cloneTemplate('split-bill-tpl');
     const errorBox = form.querySelector('.alert-error');
     const descInput = form.querySelector('#split-description');
@@ -165,14 +353,12 @@
     const submitBtn = form.querySelector('.modal-submit');
 
     form.querySelector('#split-total-label').textContent = `Total Amount (${getCurrencySymbol()})`;
-    descInput.value = adjustmentFor ? `Adjustment: ${adjustmentFor.description}`.slice(0, 120) : '';
     dateInput.value = getTodayDate();
 
-    currentMembers.forEach((m) =>
-      paidBySelect.appendChild(el('option', { value: String(m.id), textContent: m.id === ctx.user?.id ? `${m.name} (You)` : m.name }))
+    paidBySelect.replaceChildren(
+      ...currentMembers.map((m) => el('option', { value: String(m.id), textContent: m.id === ctx.user?.id ? `${m.name} (You)` : m.name }))
     );
-    const defaultPayer = currentMembers.find((m) => m.id === ctx.user?.id)?.id || currentMembers[0]?.id;
-    if (defaultPayer) paidBySelect.value = String(defaultPayer);
+    if (ctx.user?.id && currentMembers.some((m) => m.id === ctx.user.id)) paidBySelect.value = String(ctx.user.id);
 
     const participantCheckboxes = currentMembers.map((member) => {
       const cb = el('input', { type: 'checkbox', value: String(member.id), checked: true });
@@ -187,7 +373,7 @@
       const row = el(
         'div',
         { className: 'kpi-head', style: 'padding: 8px 0;' },
-        el('label', { htmlFor: id, textContent: member.id === ctx.user?.id ? `${member.name} (You)` : member.name }),
+        el('label', { htmlFor: id, style: 'font-weight: 500;', textContent: member.id === ctx.user?.id ? `${member.name} (You)` : member.name }),
         input
       );
       return { member, input, row };
@@ -197,59 +383,49 @@
     let splitType = 'equal';
     function updatePreviews() {
       const totalCents = parseAmount(totalInput.value, false);
-      const checkedCount = participantCheckboxes.filter((p) => p.cb.checked).length;
-
-      if (checkedCount === 0) {
-        equalPreview.textContent = 'Select at least 1 participant.';
-        equalPreview.className = 'alert alert-error tabular-nums';
-      } else {
-        equalPreview.className = 'sub-tile tabular-nums';
-        if (totalCents === null) {
-          equalPreview.textContent = `${checkedCount} participant${checkedCount === 1 ? '' : 's'} selected`;
-        } else {
-          const floor = Math.floor(totalCents / checkedCount);
-          const rem = totalCents % checkedCount;
-          equalPreview.textContent =
-            rem === 0 ? `${formatCents(floor)} each (${checkedCount} people)` : `~${formatCents(floor)} each (${rem} pay ${formatCents(floor + 1)})`;
+      if (splitType === 'equal') {
+        const chosen = participantCheckboxes.filter((p) => p.cb.checked);
+        if (!totalCents || chosen.length === 0) {
+          equalPreview.textContent = chosen.length === 0 ? 'Select at least one person.' : 'Enter total amount to preview split.';
+          return;
         }
-      }
-
-      let assigned = 0;
-      let bad = false;
-      for (const r of customRows) {
-        const v = r.input.value.trim();
-        if (!v) continue;
-        const c = parseAmount(v, true);
-        if (c === null) bad = true;
-        else assigned += c;
-      }
-      if (bad) {
-        customBanner.className = 'alert alert-error tabular-nums';
-        customBanner.textContent = 'Enter valid non-negative dollar amounts for each member.';
-      } else if (totalCents === null) {
-        customBanner.className = 'sub-tile tabular-nums';
-        customBanner.textContent = 'Enter a total amount above to assign shares.';
+        const base = Math.floor(totalCents / chosen.length);
+        const rem = totalCents % chosen.length;
+        equalPreview.textContent = `Each pays ${formatCents(base)}${rem > 0 ? ' (+৳0.01 remainder)' : ''} · ${chosen.length} people`;
       } else {
-        const diff = totalCents - assigned;
-        customBanner.className = `alert ${diff === 0 ? 'alert-success' : 'alert-error'} tabular-nums`;
-        customBanner.textContent = diff < 0 ? `${formatCents(Math.abs(diff))} over total` : `${formatCents(diff)} left to assign`;
+        const sumCents = customRows.reduce((s, r) => s + (parseAmount(r.input.value || '0', true) || 0), 0);
+        if (!totalCents) {
+          customBanner.textContent = `Custom sum: ${formatCents(sumCents)}`;
+          customBanner.className = 'sub-tile tabular-nums';
+          return;
+        }
+        const diff = totalCents - sumCents;
+        customBanner.textContent = diff === 0
+          ? `Exact match: ${formatCents(sumCents)}`
+          : `${formatCents(sumCents)} of ${formatCents(totalCents)} (${diff > 0 ? `${formatCents(diff)} left` : `${formatCents(Math.abs(diff))} over`})`;
+        customBanner.className = `sub-tile tabular-nums ${diff === 0 ? 'text-positive' : 'text-negative'}`;
       }
     }
 
-    function setMode(next) {
-      splitType = next;
-      const isEqual = next === 'equal';
-      equalBtn.classList.toggle('active', isEqual);
-      customBtn.classList.toggle('active', !isEqual);
-      equalBtn.setAttribute('aria-pressed', String(isEqual));
-      customBtn.setAttribute('aria-pressed', String(!isEqual));
-      equalPanel.classList.toggle('hidden', !isEqual);
-      customPanel.classList.toggle('hidden', isEqual);
-      updatePreviews();
+    if (isAdjustment) {
+      descInput.value = `Adjustment: ${adjustmentFor.description}`.slice(0, 120);
+      totalInput.value = (Number(adjustmentFor.total_cents) / 100).toFixed(2);
     }
 
-    equalBtn.addEventListener('click', () => setMode('equal'));
-    customBtn.addEventListener('click', () => setMode('custom'));
+    const setSplitType = (next) => {
+      splitType = next;
+      const isEq = next === 'equal';
+      equalBtn.classList.toggle('active', isEq);
+      customBtn.classList.toggle('active', !isEq);
+      equalBtn.setAttribute('aria-pressed', String(isEq));
+      customBtn.setAttribute('aria-pressed', String(!isEq));
+      equalPanel.classList.toggle('hidden', !isEq);
+      customPanel.classList.toggle('hidden', isEq);
+      updatePreviews();
+    };
+
+    equalBtn.addEventListener('click', () => setSplitType('equal'));
+    customBtn.addEventListener('click', () => setSplitType('custom'));
     totalInput.addEventListener('input', updatePreviews);
     participantCheckboxes.forEach((p) => p.cb.addEventListener('change', updatePreviews));
     customRows.forEach((r) => r.input.addEventListener('input', updatePreviews));
@@ -259,39 +435,34 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       setFormError(errorBox, '');
-
-      const description = descInput.value.trim();
-      if (!description) return setFormError(errorBox, 'Description is required.');
+      const desc = descInput.value.trim();
+      if (!desc) return setFormError(errorBox, 'Bill description is required.');
       const totalCents = parseAmount(totalInput.value, false);
-      if (totalCents === null) return setFormError(errorBox, `Enter a valid total amount greater than ${formatCents(0)}.`);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) return setFormError(errorBox, 'Please choose a valid date.');
-      const paidBy = Number(paidBySelect.value);
-      if (!Number.isInteger(paidBy) || paidBy <= 0) return setFormError(errorBox, 'Select who paid for this expense.');
+      if (!totalCents) return setFormError(errorBox, `Enter a valid total amount greater than ${formatCents(0)}.`);
 
       const payload = {
-        description,
+        description: desc,
         total_cents: totalCents,
-        split_type: splitType,
         expense_date: dateInput.value,
-        paid_by: paidBy,
-        ...(adjustmentFor ? { adjustment_for_id: adjustmentFor.id } : {}),
+        paid_by: Number(paidBySelect.value),
+        split_type: splitType,
+        ...(isAdjustment ? { adjustment_for_id: adjustmentFor.id } : {}),
       };
 
       if (splitType === 'equal') {
         const ids = participantCheckboxes.filter((p) => p.cb.checked).map((p) => p.member.id);
-        if (ids.length === 0) return setFormError(errorBox, 'Select at least one participant for the equal split.');
+        if (ids.length === 0) return setFormError(errorBox, 'Select at least one participant.');
         payload.participant_ids = ids;
       } else {
         const splits = [];
-        let sum = 0;
         for (const r of customRows) {
-          const raw = r.input.value.trim();
-          const shareCents = raw === '' ? 0 : parseAmount(raw, true);
+          const shareCents = parseAmount(r.input.value || '0', true);
           if (shareCents === null) return setFormError(errorBox, `Enter a valid amount for ${r.member.name}.`);
-          sum += shareCents;
           splits.push({ user_id: r.member.id, share_cents: shareCents });
         }
-        if (sum !== totalCents) return setFormError(errorBox, `Custom shares must add up exactly to ${formatCents(totalCents)}.`);
+        if (splits.reduce((s, x) => s + x.share_cents, 0) !== totalCents) {
+          return setFormError(errorBox, `Custom shares must equal ${formatCents(totalCents)}.`);
+        }
         payload.splits = splits;
       }
 
@@ -300,7 +471,7 @@
       try {
         await window.LedgerApi.createSharedExpense(currentGroup.id, payload);
         closeDialog();
-        announce('Shared expense added', 'success');
+        announce(`Added shared bill "${desc}"`, 'success');
         await ctx.refreshAll();
       } catch (err) {
         setFormError(errorBox, err.message || 'Could not save shared bill.');
@@ -309,60 +480,329 @@
       }
     });
 
-    openDialog(adjustmentFor ? `Adjustment Bill - ${currentGroup.name}` : `Add & Split Bill - ${currentGroup.name}`, form);
+    openDialog(isAdjustment ? `Adjustment · ${currentGroup.name}` : `Add Bill · ${currentGroup.name}`, form);
+  }
+
+  function openBillDetailModal(expense, ctx) {
+    const payerBase = expense.paid_by === ctx.user?.id ? 'You' : expense.paid_by_name;
+    const payerLabel = expense.paid_by_former ? `${payerBase} (Former member)` : payerBase;
+    const mySplit = (expense.splits || []).find((s) => s.user_id === ctx.user?.id);
+    const waitingCount = (expense.splits || []).filter((s) => s.confirm_status === 'pending').length;
+    const statusCls =
+      expense.status === 'confirmed'
+        ? 'badge-confirmed'
+        : expense.status === 'rejected'
+          ? 'badge-rejected'
+          : mySplit?.confirm_status === 'pending'
+            ? 'badge-pending'
+            : 'badge-neutral';
+    const statusLabel =
+      expense.status === 'confirmed'
+        ? 'Approved'
+        : expense.status === 'rejected'
+          ? 'Disputed'
+          : !mySplit
+            ? 'Not involved'
+            : mySplit.confirm_status === 'confirmed'
+              ? `Waiting on ${waitingCount} ${waitingCount === 1 ? 'member' : 'members'}`
+              : 'Needs your approval';
+
+    const headerCard = el(
+      'div',
+      { className: 'sub-tile', style: 'padding: 14px; align-items: center;' },
+      el(
+        'div',
+        { className: 'form-stack', style: 'gap: 4px;' },
+        el('div', { className: 'row-actions', style: 'gap: 6px;' }, el('span', { className: `badge ${statusCls}`, textContent: statusLabel }), expense.is_locked ? el('span', { className: 'badge badge-neutral', textContent: 'Locked' }) : null),
+        el('span', { className: 'muted', style: 'font-size: 0.8125rem;', textContent: `Paid by ${payerLabel} · ${formatShortDate(expense.expense_date, true)}` })
+      ),
+      el('strong', { className: 'tabular-nums', style: 'font-size: 1.2rem; font-weight: 800;', textContent: formatCents(expense.total_cents) })
+    );
+
+    const splitsBox = el(
+      'div',
+      { className: 'form-stack', style: 'gap: 6px;' },
+      el('div', { className: 'muted', style: 'font-size: 0.75rem; font-weight: 700;', textContent: expense.split_type === 'custom' ? 'Custom Splits' : 'Equal Splits' }),
+      ...(expense.splits || []).map((s) => {
+        const name = s.user_id === ctx.user?.id ? `${s.name} (You)` : s.name;
+        const cls = s.confirm_status === 'confirmed' ? 'text-positive' : s.confirm_status === 'rejected' ? 'text-negative' : 'text-warning';
+        const st = s.confirm_status === 'confirmed' ? 'Approved' : s.confirm_status === 'rejected' ? 'Disputed' : 'Waiting';
+        return el(
+          'div',
+          { className: 'sub-tile' },
+          el('span', { style: 'font-size: 0.8125rem; font-weight: 600;', textContent: name }),
+          el('span', { className: 'tabular-nums', style: 'font-size: 0.8125rem;' }, `${formatCents(s.share_cents)} · `, el('span', { className: cls, style: 'font-weight: 700;', textContent: st }))
+        );
+      })
+    );
+
+    const actions = el('div', { className: 'modal-actions', style: 'justify-content: space-between;' });
+    const confirmShare = (status) => {
+      const isApprove = status === 'confirmed';
+      const myAmtText = mySplit ? ` (${formatCents(mySplit.share_cents)})` : '';
+      confirmDialog({
+        title: isApprove ? 'Approve Your Share?' : 'Dispute Shared Bill?',
+        message: isApprove
+          ? `Approve your share${myAmtText} of "${expense.description}" paid by ${payerLabel}?`
+          : `Dispute "${expense.description}" (${formatCents(expense.total_cents)})? This rejects the bill from group balances.`,
+        confirmLabel: isApprove ? 'Approve Share' : 'Dispute Bill',
+        confirmBusyLabel: isApprove ? 'Approving...' : 'Disputing...',
+        confirmClass: isApprove ? 'btn btn-primary' : 'btn btn-danger-ghost',
+        onCancel: () => openBillDetailModal(expense, ctx),
+        onConfirm: async () => {
+          const res = await window.LedgerApi.confirmSharedExpense(currentGroup.id, expense.id, status);
+          const msg =
+            status === 'rejected'
+              ? 'Bill disputed'
+              : res?.expense?.status === 'confirmed'
+                ? 'Bill approved & added to group balance!'
+                : 'Your share approved! Waiting for other members.';
+          announce(msg, status === 'confirmed' ? 'success' : 'info');
+          await ctx.refreshAll();
+        },
+      });
+    };
+
+    const leftActions = el('div', { className: 'row-actions' });
+    const canDelete = expense.status !== 'confirmed' && (expense.paid_by === ctx.user?.id || currentGroup.created_by === ctx.user?.id);
+    if (canDelete) {
+      leftActions.appendChild(
+        el('button', {
+          type: 'button',
+          className: 'btn btn-danger-ghost btn-sm',
+          textContent: 'Delete',
+          onClick: () => {
+            confirmDialog({
+              title: 'Delete Shared Bill?',
+              message: `Delete "${expense.description}" (${formatCents(expense.total_cents)}) from ${currentGroup.name}?`,
+              confirmLabel: 'Delete Bill',
+              onCancel: () => openBillDetailModal(expense, ctx),
+              onConfirm: async () => {
+                await window.LedgerApi.deleteSharedExpense(currentGroup.id, expense.id);
+                announce('Shared bill deleted.', 'info');
+                await ctx.refreshAll();
+              },
+            });
+          },
+        })
+      );
+    }
+
+    const rightActions = el('div', { className: 'row-actions' });
+    if (!mySplit) {
+      rightActions.appendChild(el('span', { className: 'muted', style: 'font-size: 0.78rem;', textContent: 'You are not in this split' }));
+    } else if (mySplit) {
+      if (expense.status === 'confirmed') {
+        if (expense.is_locked) {
+          rightActions.appendChild(el('button', { type: 'button', className: 'btn btn-secondary btn-sm', textContent: '+ Adjustment', onClick: () => openSplitModal(ctx, expense) }));
+        } else {
+          rightActions.appendChild(el('button', { type: 'button', className: 'btn btn-danger-ghost btn-sm', textContent: 'Dispute', onClick: () => confirmShare('rejected') }));
+        }
+      } else {
+        if (mySplit.confirm_status !== 'rejected') {
+          rightActions.appendChild(el('button', { type: 'button', className: 'btn btn-secondary btn-sm text-negative', textContent: 'Dispute', onClick: () => confirmShare('rejected') }));
+        }
+        if (mySplit.confirm_status !== 'confirmed') {
+          rightActions.appendChild(el('button', { type: 'button', className: 'btn btn-primary btn-sm', textContent: 'Approve My Share', onClick: () => confirmShare('confirmed') }));
+        }
+      }
+    }
+
+    actions.append(leftActions, rightActions);
+    openDialog(expense.description, el('div', { className: 'form-stack' }, headerCard, splitsBox, actions));
+  }
+
+  function openMembersSettingsModal(ctx) {
+    if (!currentGroup) return;
+    const isOwner = currentGroup.my_role === 'owner' || currentGroup.created_by === ctx.user?.id;
+    const balanceByUser = new Map(currentBalances.map((b) => [b.userId, b.netCents]));
+
+    const inviteRow = el(
+      'div',
+      { className: 'sub-tile', style: 'flex-wrap: wrap; gap: 8px;' },
+      el('div', {}, el('div', { className: 'muted', style: 'font-size: 0.72rem;', textContent: 'Invite Code' }), el('strong', { style: 'font-family: var(--font-mono); letter-spacing: 0.06em;', textContent: currentGroup.invite_code })),
+      el(
+        'div',
+        { className: 'row-actions', style: 'gap: 6px;' },
+        el('button', {
+          type: 'button',
+          className: 'chip-btn main',
+          textContent: 'Copy',
+          onClick: async () => {
+            await copyText(currentGroup.invite_code).catch(() => {});
+            announce(`Copied invite code ${currentGroup.invite_code}`, 'info');
+          },
+        }),
+        isOwner
+          ? el('button', {
+              type: 'button',
+              className: 'chip-btn',
+              textContent: 'Rotate Code',
+              onClick: async () => {
+                try {
+                  const res = await window.LedgerApi.rotateInviteCode(currentGroup.id);
+                  announce(`New invite code: ${res.invite_code}`, 'success');
+                  closeDialog();
+                  await ctx.refreshAll();
+                } catch (err) {
+                  announce(err.message || 'Could not rotate code.', 'error');
+                }
+              },
+            })
+          : null
+      )
+    );
+
+    const membersBox = el(
+      'div',
+      { className: 'form-stack', style: 'gap: 6px;' },
+      el('div', { className: 'field-head' }, el('strong', { style: 'font-size: 0.875rem;', textContent: `Members (${currentMembers.length})` }), el('button', { type: 'button', className: 'btn btn-primary btn-sm', textContent: '+ Add Friend', onClick: () => openAddMemberModal(ctx) })),
+      ...currentMembers.map((member) => {
+        const net = balanceByUser.get(member.id) ?? 0;
+        const isSelf = member.id === ctx.user?.id;
+        const memberIsOwner = member.role === 'owner' || member.id === currentGroup.created_by;
+        const controls = [];
+        if (isOwner && !isSelf) {
+          controls.push(
+            el('button', {
+              type: 'button',
+              className: 'chip-btn',
+              textContent: 'Make Owner',
+              onClick: async () => {
+                try {
+                  await window.LedgerApi.transferGroupOwnership(currentGroup.id, member.id);
+                  announce(`Transferred ownership to ${member.name}`, 'success');
+                  closeDialog();
+                  await ctx.refreshAll();
+                } catch (err) {
+                  announce(err.message || 'Could not transfer ownership.', 'error');
+                }
+              },
+            })
+          );
+          if (net === 0) {
+            controls.push(
+              el('button', {
+                type: 'button',
+                className: 'chip-btn danger',
+                textContent: 'Remove',
+                onClick: async () => {
+                  try {
+                    await window.LedgerApi.removeGroupMember(currentGroup.id, member.id);
+                    announce(`Removed ${member.name}`, 'info');
+                    closeDialog();
+                    await ctx.refreshAll();
+                  } catch (err) {
+                    announce(err.message || 'Could not remove member.', 'error');
+                  }
+                },
+              })
+            );
+          }
+        }
+        return el(
+          'div',
+          { className: 'sub-tile', style: 'flex-wrap: wrap; gap: 8px;' },
+          el('div', { className: 'row-actions', style: 'gap: 6px;' }, el('span', { style: isSelf ? 'font-weight: 700;' : '', textContent: isSelf ? `${member.name} (You)` : member.name }), memberIsOwner ? el('span', { className: 'badge badge-neutral', style: 'font-size: 0.68rem;', textContent: 'Owner' }) : null, ...controls),
+          el('span', { className: `tabular-nums ${net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'muted'}`, style: 'font-weight: 700;', textContent: formatSignedCents(net) })
+        );
+      })
+    );
+
+    const historyDrawer = el(
+      'details',
+      { className: 'drawer-section' },
+      el('summary', { className: 'drawer-summary', textContent: `Settlement History (${currentHistory.length})` }),
+      currentHistory.length === 0
+        ? el('p', { className: 'muted', style: 'margin: 8px 0 0 0; font-size: 0.8125rem;', textContent: 'No settlements recorded yet.' })
+        : el(
+            'div',
+            { className: 'form-stack', style: 'gap: 6px; margin-top: 8px;' },
+            ...currentHistory.map((item) =>
+              el(
+                'div',
+                { className: 'sub-tile' },
+                el('div', {}, el('div', { style: 'font-size: 0.8125rem; font-weight: 600;', textContent: `${item.payer_name} paid ${item.receiver_name}` }), el('div', { className: 'muted tabular-nums', style: 'font-size: 0.72rem;', textContent: formatShortDate(item.settled_at, true) })),
+                el('span', { className: 'tabular-nums', style: 'font-weight: 700;', textContent: formatCents(item.amount_cents) })
+              )
+            )
+          )
+    );
+
+    const leaveBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-danger-ghost btn-sm',
+      textContent: 'Leave Group',
+      onClick: () => {
+        confirmDialog({
+          title: 'Leave Group?',
+          message: `Leave "${currentGroup.name}"? Your balance must be settled first.`,
+          confirmLabel: 'Leave Group',
+          onCancel: () => openMembersSettingsModal(ctx),
+          onConfirm: async () => {
+            await window.LedgerApi.leaveGroup(currentGroup.id);
+            ctx.state.selectedGroupId = null;
+            ctx.state.groupsViewMode = 'list';
+            announce(`Left "${currentGroup.name}"`, 'info');
+            await ctx.refreshAll();
+          },
+        });
+      },
+    });
+
+    openDialog(`${currentGroup.name} · Members`, el('div', { className: 'form-stack' }, inviteRow, membersBox, historyDrawer, el('div', { className: 'modal-actions', style: 'justify-content: flex-start;' }, leaveBtn)));
   }
 
   async function loadGroupsPage(ctx) {
     const { groups = [] } = await window.LedgerApi.getGroups();
+    const listSec = document.getElementById('groups-list-section');
+    const detailSec = document.getElementById('groups-detail-section');
 
-    // Update top picker (pills for <= 4, dropdown for > 4)
-    const pillRow = document.getElementById('groups-pill-row');
-    const dropdown = document.getElementById('group-selector-dropdown');
-    pillRow.classList.toggle('hidden', groups.length === 0 || groups.length > 4);
-    dropdown.classList.toggle('hidden', groups.length <= 4);
+    const hasValidGroup = Boolean(ctx.state.selectedGroupId && groups.some((g) => g.id === ctx.state.selectedGroupId));
+    if (!hasValidGroup) {
+      ctx.state.selectedGroupId = groups[0] ? groups[0].id : null;
+      ctx.state.groupsViewMode = 'list';
+    }
 
-    if (groups.length === 0) {
-      ctx.state.selectedGroupId = null;
+    const inDetail = ctx.state.groupsViewMode === 'detail' && hasValidGroup;
+    listSec.classList.toggle('hidden', inDetail);
+    detailSec.classList.toggle('hidden', !inDetail);
+
+    if (!inDetail) {
       currentGroup = null;
-      currentMembers = [];
-      document.getElementById('groups-empty').classList.remove('hidden');
-      document.getElementById('groups-workspace').classList.add('hidden');
+      document.getElementById('groups-empty').classList.toggle('hidden', groups.length > 0);
+      const tray = document.getElementById('groups-directory-tray');
+      tray.classList.toggle('hidden', groups.length === 0);
+      if (groups.length > 0) {
+        document.getElementById('groups-directory-list').replaceChildren(
+          ...groups.map((g) => {
+            const card = cloneTemplate('group-dir-card-tpl');
+            const net = Number(g.netCents || 0);
+            card.prepend(waveOverlay('rgba(67, 56, 202, 0.05)'));
+            card.querySelector('.g-dir-name').textContent = g.name;
+            card.querySelector('.g-dir-members').textContent = `${g.memberCount} ${g.memberCount === 1 ? 'member' : 'members'}`;
+            const pendBadge = card.querySelector('.g-dir-pending');
+            if (Number(g.pendingCount || 0) > 0) {
+              pendBadge.classList.remove('hidden');
+              pendBadge.textContent = `${g.pendingCount} pending`;
+            }
+            const netEl = card.querySelector('.g-dir-net');
+            const pendCount = Number(g.pendingCount || 0);
+            netEl.textContent = net === 0 ? (pendCount > 0 ? 'Pending' : 'Settled') : formatSignedCents(net);
+            netEl.className = `row-amount tabular-nums loan-amt g-dir-net ${net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'muted'}`;
+            card.addEventListener('click', () => {
+              ctx.state.selectedGroupId = g.id;
+              ctx.state.groupsViewMode = 'detail';
+              ctx.refreshAll();
+            });
+            return card;
+          })
+        );
+      }
       return;
     }
 
-    document.getElementById('groups-empty').classList.add('hidden');
-    document.getElementById('groups-workspace').classList.remove('hidden');
-
-    let selectedId = ctx.state.selectedGroupId;
-    if (!groups.some((g) => g.id === selectedId)) {
-      selectedId = groups[0].id;
-      ctx.state.selectedGroupId = selectedId;
-    }
-
-    if (groups.length <= 4) {
-      pillRow.replaceChildren(
-        ...groups.map((g) => {
-          const isSelected = g.id === selectedId;
-          return el('button', {
-            type: 'button',
-            className: isSelected ? 'pill-btn active' : 'pill-btn',
-            'aria-pressed': String(isSelected),
-            textContent: g.name,
-            onClick: () => {
-              if (g.id === selectedId) return;
-              ctx.state.selectedGroupId = g.id;
-              ctx.refreshAll();
-            },
-          });
-        })
-      );
-    } else {
-      dropdown.replaceChildren(
-        ...groups.map((g) => el('option', { value: String(g.id), textContent: `${g.name} (${g.memberCount} ${g.memberCount === 1 ? 'member' : 'members'})` }))
-      );
-      dropdown.value = String(selectedId);
-    }
-
+    const selectedId = ctx.state.selectedGroupId;
     const [detail, settlements] = await Promise.all([
       window.LedgerApi.getGroupDetail(selectedId),
       window.LedgerApi.getGroupSettlements(selectedId),
@@ -370,12 +810,42 @@
 
     currentGroup = detail.group;
     currentMembers = detail.members || [];
+    currentBalances = settlements.balances || [];
+    currentHistory = settlements.history || [];
     const expenses = detail.expenses || [];
+    const loanRequests = detail.loanRequests || [];
     const transfers = settlements.simplifiedTransfers || [];
-    const history = settlements.history || [];
-    const balances = settlements.balances || [];
 
-    // 1. Who Pays Whom Card
+    // Hero Card
+    document.getElementById('group-summary-name').textContent = currentGroup.name;
+    document.getElementById('group-summary-count').textContent = `${currentMembers.length} ${currentMembers.length === 1 ? 'member' : 'members'}`;
+    document.getElementById('group-members-btn').textContent = `Members (${currentMembers.length}) · Settings`;
+    document.getElementById('invite-code-btn').dataset.code = currentGroup.invite_code;
+    document.getElementById('invite-code-text').textContent = currentGroup.invite_code;
+
+    const myBal = currentBalances.find((b) => b.userId === ctx.user?.id);
+    const myNet = Number(myBal?.netCents || 0);
+    const pendingTotalCents =
+      expenses.filter((e) => e.status === 'pending').reduce((s, e) => s + Number(e.total_cents || 0), 0) +
+      loanRequests.filter((l) => l.status === 'pending').reduce((s, l) => s + Number(l.amount_cents || 0), 0);
+    const confirmedTotalCents =
+      expenses.filter((e) => e.status === 'confirmed').reduce((s, e) => s + Number(e.total_cents || 0), 0) +
+      loanRequests.filter((l) => l.status === 'approved').reduce((s, l) => s + Number(l.amount_cents || 0), 0);
+
+    document.getElementById('group-my-net-val').textContent = myNet === 0 ? formatCents(0) : formatSignedCents(myNet);
+    const pendingSuffix = pendingTotalCents > 0 ? ` · ${formatCents(pendingTotalCents)} pending approval` : '';
+    document.getElementById('group-my-net-sub').textContent =
+      myNet > 0
+        ? `Your net balance · Owed to you${pendingSuffix}`
+        : myNet < 0
+          ? `Your net balance · You owe${pendingSuffix}`
+          : pendingTotalCents > 0
+            ? `Your net balance · ${formatCents(pendingTotalCents)} awaiting approval (not counted yet)`
+            : confirmedTotalCents > 0
+              ? `Your net balance · Settled (${formatCents(confirmedTotalCents)} approved bills)`
+              : 'Your net balance · All settled in this group';
+
+    // Who Pays Whom
     document.getElementById('transfers-settled-banner').classList.toggle('hidden', transfers.length > 0);
     const transfersList = document.getElementById('transfers-list');
     transfersList.classList.toggle('hidden', transfers.length === 0);
@@ -383,127 +853,50 @@
       ...transfers.map((tr) => {
         const fromLabel = tr.fromUserId === ctx.user?.id ? `${tr.fromName} (You)` : tr.fromName;
         const toLabel = tr.toUserId === ctx.user?.id ? `${tr.toName} (You)` : tr.toName;
-        const settleBtn = el('button', { type: 'button', className: 'btn btn-primary btn-sm', textContent: 'Mark Paid' });
-        settleBtn.addEventListener('click', async () => {
-          settleBtn.disabled = true;
-          settleBtn.textContent = 'Recording...';
-          try {
-            await window.LedgerApi.createSettlement({
-              group_id: currentGroup.id,
-              payer_id: tr.fromUserId,
-              receiver_id: tr.toUserId,
-              amount_cents: tr.amountCents,
-              note: 'Settled via LedgerHub',
+        const isReceiver = tr.toUserId === ctx.user?.id;
+        const isPayer = tr.fromUserId === ctx.user?.id;
+
+        const rightControl = isReceiver
+          ? el('button', {
+              type: 'button',
+              className: 'btn btn-primary btn-sm',
+              textContent: 'Mark Received',
+              onClick: () => {
+                confirmDialog({
+                  title: 'Confirm Payment Received?',
+                  message: `Confirm that ${tr.fromName} paid you ${formatCents(tr.amountCents)}?`,
+                  confirmLabel: 'Mark Received',
+                  confirmBusyLabel: 'Recording...',
+                  confirmClass: 'btn btn-primary',
+                  onConfirm: async () => {
+                    await window.LedgerApi.createSettlement({
+                      group_id: currentGroup.id,
+                      payer_id: tr.fromUserId,
+                      receiver_id: tr.toUserId,
+                      amount_cents: tr.amountCents,
+                      note: 'Confirmed received via LedgerHub',
+                    });
+                    announce(`Confirmed ${tr.fromName} paid you ${formatCents(tr.amountCents)}`, 'success');
+                    await ctx.refreshAll();
+                  },
+                });
+              },
+            })
+          : el('span', {
+              className: 'badge badge-neutral',
+              textContent: isPayer ? `Awaiting ${tr.toName} to confirm` : `Pending (${tr.toName} confirms)`,
             });
-            announce(`Marked paid: ${tr.fromName} to ${tr.toName} (${formatCents(tr.amountCents)})`, 'success');
-            await ctx.refreshAll();
-          } catch (err) {
-            announce(err.message || 'Failed to record payment.', 'error');
-            settleBtn.disabled = false;
-            settleBtn.textContent = 'Mark Paid';
-          }
-        });
 
         return el(
           'div',
           { className: 'sub-tile', style: 'padding: 12px 14px; border: 1px solid var(--border-subtle); flex-wrap: wrap;' },
-          el(
-            'div',
-            { className: 'row-actions', style: 'gap: 6px; font-weight: 600;' },
-            el('span', { textContent: fromLabel }),
-            el('span', { className: 'muted', style: 'font-weight: 400;', textContent: 'pays' }),
-            el('span', { textContent: toLabel }),
-            el('span', { className: 'tabular-nums', style: 'font-family: var(--font-headline); color: var(--accent-primary); font-weight: 700;', textContent: formatCents(tr.amountCents) })
-          ),
-          settleBtn
+          el('div', { className: 'row-actions', style: 'gap: 6px; font-weight: 600;' }, el('span', { textContent: fromLabel }), el('span', { className: 'muted', style: 'font-weight: 400;', textContent: 'pays' }), el('span', { textContent: toLabel }), el('span', { className: 'tabular-nums', style: 'color: var(--accent-primary); font-weight: 700;', textContent: formatCents(tr.amountCents) })),
+          rightControl
         );
       })
     );
 
-    document.getElementById('settlement-history-summary').textContent = `Settlement History (${history.length})`;
-    document.getElementById('settlement-history-empty').classList.toggle('hidden', history.length > 0);
-    const historyList = document.getElementById('settlement-history-list');
-    historyList.classList.toggle('hidden', history.length === 0);
-    historyList.replaceChildren(
-      ...history.map((item) =>
-        el(
-          'div',
-          { className: 'sub-tile' },
-          el(
-            'div',
-            {},
-            el('p', { style: 'margin: 0; font-weight: 500;', textContent: `${item.payer_name} paid ${item.receiver_name}` }),
-            el('p', { className: 'muted tabular-nums', style: 'margin: 2px 0 0 0; font-size: 0.75rem;', textContent: item.note ? `${item.note} · ${formatShortDate(item.settled_at, true)}` : formatShortDate(item.settled_at, true) })
-          ),
-          el('span', { className: 'tabular-nums', style: 'font-weight: 600;', textContent: formatCents(item.amount_cents) })
-        )
-      )
-    );
-
-    // 2. Members Summary Card
-    const isOwner = currentGroup.my_role === 'owner' || currentGroup.created_by === ctx.user?.id;
-    document.getElementById('group-summary-name').textContent = currentGroup.name;
-    document.getElementById('group-summary-count').textContent = `${currentMembers.length} ${currentMembers.length === 1 ? 'member' : 'members'}`;
-    document.getElementById('invite-code-btn').dataset.code = currentGroup.invite_code;
-    document.getElementById('invite-code-text').textContent = currentGroup.invite_code;
-    document.getElementById('rotate-code-btn').classList.toggle('hidden', !isOwner);
-
-    const balanceByUser = new Map(balances.map((b) => [b.userId, b.netCents]));
-    document.getElementById('members-list').replaceChildren(
-      ...currentMembers.map((member) => {
-        const net = balanceByUser.get(member.id) ?? 0;
-        const isSelf = member.id === ctx.user?.id;
-        const memberIsOwner = member.role === 'owner' || member.id === currentGroup.created_by;
-
-        const controls = [];
-        if (isOwner && !isSelf) {
-          const makeOwnerBtn = el('button', { type: 'button', className: 'chip-btn', textContent: 'Make Owner' });
-          makeOwnerBtn.addEventListener('click', async () => {
-            makeOwnerBtn.disabled = true;
-            try {
-              await window.LedgerApi.transferGroupOwnership(currentGroup.id, member.id);
-              announce(`Transferred ownership to ${member.name}`, 'success');
-              await ctx.refreshAll();
-            } catch (err) {
-              announce(err.message || 'Could not transfer ownership.', 'error');
-              makeOwnerBtn.disabled = false;
-            }
-          });
-          controls.push(makeOwnerBtn);
-
-          if (net === 0) {
-            const removeBtn = el('button', { type: 'button', className: 'chip-btn text-negative', textContent: 'Remove' });
-            removeBtn.addEventListener('click', async () => {
-              removeBtn.disabled = true;
-              try {
-                await window.LedgerApi.removeGroupMember(currentGroup.id, member.id);
-                announce(`Removed ${member.name}`, 'info');
-                await ctx.refreshAll();
-              } catch (err) {
-                announce(err.message || 'Could not remove member.', 'error');
-                removeBtn.disabled = false;
-              }
-            });
-            controls.push(removeBtn);
-          }
-        }
-
-        return el(
-          'div',
-          { className: 'kpi-head', style: 'padding: 10px 0;' },
-          el(
-            'div',
-            { className: 'row-actions', style: 'gap: 8px;' },
-            el('span', { style: isSelf ? 'font-weight: 600;' : '', textContent: isSelf ? `${member.name} (You)` : member.name }),
-            memberIsOwner ? el('span', { className: 'badge badge-neutral', style: 'font-size: 0.6875rem;', textContent: 'Owner' }) : null,
-            ...controls
-          ),
-          el('span', { className: `tabular-nums ${net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'text-muted'}`, style: 'font-weight: 600;', textContent: formatSignedCents(net) })
-        );
-      })
-    );
-
-    // 3. Shared Bills List
+    // Compact Bills & QR Group Loans List
     const myPendingCount = expenses.filter(
       (exp) => exp.status !== 'rejected' && (exp.splits || []).some((s) => s.user_id === ctx.user?.id && s.confirm_status === 'pending')
     ).length;
@@ -511,121 +904,79 @@
     approveAllBtn.classList.toggle('hidden', myPendingCount === 0);
     approveAllBtn.textContent = `Approve All (${myPendingCount})`;
 
-    document.getElementById('bills-empty').classList.toggle('hidden', expenses.length > 0);
+    const hasItems = expenses.length > 0 || loanRequests.length > 0;
+    document.getElementById('bills-empty').classList.toggle('hidden', hasItems);
     const billsList = document.getElementById('bills-list');
-    billsList.classList.toggle('hidden', expenses.length === 0);
+    billsList.classList.toggle('hidden', !hasItems);
 
-    billsList.replaceChildren(
-      ...expenses.map((expense) => {
-        const card = cloneTemplate('shared-bill-tpl');
-        const payerBase = expense.paid_by === ctx.user?.id ? 'You' : expense.paid_by_name;
-        const payerLabel = expense.paid_by_former ? `${payerBase} (Former member)` : payerBase;
+    const loanCards = loanRequests.map((lr) => {
+      const card = cloneTemplate('group-item-card-tpl');
+      const isPending = lr.status === 'pending';
+      const isApproved = lr.status === 'approved';
+      card.prepend(waveOverlay(isApproved ? 'rgba(13, 148, 136, 0.055)' : 'rgba(217, 119, 6, 0.055)'));
+      card.querySelector('.g-item-sq').className = `squircle loan-squircle g-item-sq ${isApproved ? 'sq-mint' : isPending ? 'sq-amber' : 'sq-rose'}`;
+      card.querySelector('.g-item-icon').textContent = 'qr_code_2';
+      card.querySelector('.g-item-title').textContent = `${lr.lender_name} -> ${lr.borrower_name}`;
+      const badge = card.querySelector('.g-item-badge');
+      badge.className = `badge ${isApproved ? 'badge-confirmed' : isPending ? 'badge-pending' : 'badge-rejected'}`;
+      badge.textContent = isApproved ? 'QR Verified' : isPending ? 'Pending QR' : 'Declined';
+      card.querySelector('.g-item-sub').textContent = lr.note ? lr.note : 'Group Loan';
+      card.querySelector('.g-item-amt').textContent = formatCents(lr.amount_cents);
+      card.addEventListener('click', () => openQrLoanModal(lr, ctx));
+      return card;
+    });
 
-        card.querySelector('.bill-desc').textContent = expense.description;
-        const statusTag = card.querySelector('.bill-status');
-        statusTag.className = `badge ${expense.status === 'confirmed' ? 'badge-confirmed' : expense.status === 'rejected' ? 'badge-rejected' : 'badge-pending'}`;
-        statusTag.textContent = expense.status === 'confirmed' ? 'Approved' : expense.status === 'rejected' ? 'Disputed' : 'Needs approval';
-        card.querySelector('.bill-locked').classList.toggle('hidden', !expense.is_locked);
-        card.querySelector('.bill-adj').classList.toggle('hidden', !expense.adjustment_for_id);
-        card.querySelector('.bill-meta').textContent = `Paid by ${payerLabel} on ${formatShortDate(expense.expense_date, true)} · ${expense.split_type === 'custom' ? 'Custom split' : 'Equal split'}`;
-        card.querySelector('.bill-total').textContent = formatCents(expense.total_cents);
+    const billCards = expenses.map((expense) => {
+      const card = cloneTemplate('group-item-card-tpl');
+      const isConfirmed = expense.status === 'confirmed';
+      const isRejected = expense.status === 'rejected';
+      const mySplit = (expense.splits || []).find((s) => s.user_id === ctx.user?.id);
+      const waitingCount = (expense.splits || []).filter((s) => s.confirm_status === 'pending').length;
+      const payerLabel = expense.paid_by === ctx.user?.id ? 'You' : expense.paid_by_name;
+      card.prepend(waveOverlay(isConfirmed ? 'rgba(13, 148, 136, 0.055)' : 'rgba(67, 56, 202, 0.05)'));
+      card.querySelector('.g-item-sq').className = `squircle loan-squircle g-item-sq ${isConfirmed ? 'sq-mint' : isRejected ? 'sq-rose' : 'sq-indigo'}`;
+      card.querySelector('.g-item-icon').textContent = 'receipt_long';
+      card.querySelector('.g-item-title').textContent = expense.description;
+      const badge = card.querySelector('.g-item-badge');
+      if (isConfirmed) {
+        badge.className = 'badge badge-confirmed g-item-badge';
+        badge.textContent = 'Approved';
+      } else if (isRejected) {
+        badge.className = 'badge badge-rejected g-item-badge';
+        badge.textContent = 'Disputed';
+      } else if (!mySplit) {
+        badge.className = 'badge badge-neutral g-item-badge';
+        badge.textContent = 'Not involved';
+      } else if (mySplit.confirm_status === 'confirmed') {
+        badge.className = 'badge badge-neutral g-item-badge';
+        badge.textContent = `Waiting (${waitingCount})`;
+      } else {
+        badge.className = 'badge badge-pending g-item-badge';
+        badge.textContent = 'Needs your approval';
+      }
+      card.querySelector('.g-item-sub').textContent = `${payerLabel} · ${formatShortDate(expense.expense_date)}`;
+      card.querySelector('.g-item-amt').textContent = formatCents(expense.total_cents);
+      card.addEventListener('click', () => openBillDetailModal(expense, ctx));
+      return card;
+    });
 
-        card.querySelector('.bill-chips').replaceChildren(
-          ...(expense.splits || []).map((split) => {
-            const base = split.user_id === ctx.user?.id ? `${split.name} (You)` : split.name;
-            const nameLabel = split.is_former_member ? `${base} (Former member)` : base;
-            const cls = split.confirm_status === 'confirmed' ? 'text-positive' : split.confirm_status === 'rejected' ? 'text-negative' : 'text-warning';
-            const label = split.confirm_status === 'confirmed' ? 'Approved' : split.confirm_status === 'rejected' ? 'Disputed' : 'Waiting';
-            return el('span', { className: 'share-chip tabular-nums' }, `${nameLabel}: ${formatCents(split.share_cents)} · `, el('span', { className: cls, style: 'font-weight: 600;', textContent: label }));
-          })
-        );
-
-        const mySplit = (expense.splits || []).find((s) => s.user_id === ctx.user?.id);
-        const actionsBox = card.querySelector('.bill-actions');
-        if (mySplit) {
-          const confirmShare = async (status, btns) => {
-            btns.forEach((b) => { b.disabled = true; });
-            try {
-              await window.LedgerApi.confirmSharedExpense(currentGroup.id, expense.id, status);
-              announce(status === 'confirmed' ? 'Share approved' : 'Bill disputed', status === 'confirmed' ? 'success' : 'info');
-              await ctx.refreshAll();
-            } catch (err) {
-              announce(err.message || 'Could not update approval.', 'error');
-              await ctx.refreshAll();
-            }
-          };
-
-          if (expense.status === 'confirmed') {
-            const jumpBtn = el('button', { type: 'button', className: 'btn btn-soft btn-sm', textContent: 'View Who Pays Whom' });
-            jumpBtn.addEventListener('click', () => document.getElementById('who-pays-whom-card').scrollIntoView({ behavior: 'smooth' }));
-            let extraBtn;
-            if (expense.is_locked) {
-              extraBtn = el('button', { type: 'button', className: 'btn btn-secondary btn-sm', textContent: '+ Adjustment', onClick: () => openSplitModal(ctx, expense) });
-            } else {
-              extraBtn = el('button', { type: 'button', className: 'btn btn-ghost btn-sm text-negative', textContent: 'Dispute' });
-              extraBtn.addEventListener('click', () => confirmShare('rejected', [jumpBtn, extraBtn]));
-            }
-            actionsBox.replaceChildren(
-              el('span', { className: 'text-positive', style: 'font-size: 0.75rem; font-weight: 600;', textContent: expense.is_locked ? 'Settled & locked' : 'Included in group balance' }),
-              jumpBtn,
-              extraBtn
-            );
-          } else {
-            const pendingCount = (expense.splits || []).filter((s) => s.confirm_status === 'pending').length;
-            const approveBtn = el('button', { type: 'button', className: 'btn btn-primary btn-sm', disabled: mySplit.confirm_status === 'confirmed', textContent: mySplit.confirm_status === 'confirmed' ? 'You Approved' : 'Approve My Share' });
-            const disputeBtn = el('button', { type: 'button', className: `btn btn-secondary btn-sm ${mySplit.confirm_status === 'rejected' ? '' : 'text-negative'}`, disabled: mySplit.confirm_status === 'rejected', textContent: mySplit.confirm_status === 'rejected' ? 'Disputed' : 'Dispute' });
-            approveBtn.addEventListener('click', () => confirmShare('confirmed', [approveBtn, disputeBtn]));
-            disputeBtn.addEventListener('click', () => confirmShare('rejected', [approveBtn, disputeBtn]));
-
-            const canDelete = expense.status !== 'confirmed' && (expense.paid_by === ctx.user?.id || currentGroup.created_by === ctx.user?.id);
-            const delBtn = canDelete
-              ? el('button', {
-                  type: 'button',
-                  className: 'btn btn-danger-ghost btn-sm',
-                  textContent: 'Delete',
-                  onClick: () => {
-                    confirmDialog({
-                      title: 'Delete Shared Bill?',
-                      message: `Delete "${expense.description}" (${formatCents(expense.total_cents)}) from ${currentGroup.name}?`,
-                      confirmLabel: 'Delete Bill',
-                      onConfirm: async () => {
-                        await window.LedgerApi.deleteSharedExpense(currentGroup.id, expense.id);
-                        announce('Shared bill deleted.', 'info');
-                        await ctx.refreshAll();
-                      },
-                    });
-                  },
-                })
-              : null;
-
-            actionsBox.replaceChildren(
-              mySplit.confirm_status === 'confirmed' && pendingCount > 0
-                ? el('span', { className: 'muted', style: 'font-size: 0.75rem;', textContent: `Waiting for ${pendingCount} ${pendingCount === 1 ? 'member' : 'members'}` })
-                : null,
-              approveBtn,
-              disputeBtn,
-              delBtn
-            );
-          }
-        }
-        return card;
-      })
-    );
+    billsList.replaceChildren(...loanCards, ...billCards);
   }
 
   function mount(panel, ctx) {
-    panel.querySelector('#new-group-btn').addEventListener('click', () => openNewGroupModal(ctx));
-    panel.querySelector('#empty-new-group-btn').addEventListener('click', () => openNewGroupModal(ctx));
-    panel.querySelector('#join-group-btn').addEventListener('click', () => openJoinGroupModal(ctx));
-    panel.querySelector('#empty-join-group-btn').addEventListener('click', () => openJoinGroupModal(ctx));
-    panel.querySelector('#add-friend-btn').addEventListener('click', () => openAddMemberModal(ctx));
-    panel.querySelector('#add-bill-btn').addEventListener('click', () => openSplitModal(ctx));
-    panel.querySelector('#empty-add-bill-btn').addEventListener('click', () => openSplitModal(ctx));
-
-    panel.querySelector('#group-selector-dropdown').addEventListener('change', (e) => {
-      ctx.state.selectedGroupId = Number(e.target.value);
+    panel.querySelector('#new-group-btn')?.addEventListener('click', () => openNewGroupModal(ctx));
+    panel.querySelector('#empty-new-group-btn')?.addEventListener('click', () => openNewGroupModal(ctx));
+    panel.querySelector('#join-group-btn')?.addEventListener('click', () => openJoinGroupModal(ctx));
+    panel.querySelector('#empty-join-group-btn')?.addEventListener('click', () => openJoinGroupModal(ctx));
+    panel.querySelector('#groups-back-btn').addEventListener('click', () => {
+      ctx.state.groupsViewMode = 'list';
       ctx.refreshAll();
     });
+    panel.querySelector('#group-members-btn').addEventListener('click', () => openMembersSettingsModal(ctx));
+    panel.querySelector('#add-bill-btn').addEventListener('click', () => openSplitModal(ctx));
+    panel.querySelector('#empty-add-bill-btn').addEventListener('click', () => openSplitModal(ctx));
+    panel.querySelector('#add-group-loan-btn').addEventListener('click', () => openGroupLoanModal(ctx));
+    panel.querySelector('#empty-add-loan-btn').addEventListener('click', () => openGroupLoanModal(ctx));
 
     panel.querySelector('#invite-code-btn').addEventListener('click', async (e) => {
       const code = e.currentTarget.dataset.code || '';
@@ -638,54 +989,38 @@
       }
     });
 
-    panel.querySelector('#rotate-code-btn').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
+    panel.querySelector('#approve-all-btn').addEventListener('click', () => {
       if (!currentGroup) return;
-      btn.disabled = true;
-      try {
-        const res = await window.LedgerApi.rotateGroupInviteCode(currentGroup.id);
-        announce(`New invite code: ${res.invite_code}`, 'success');
-        await ctx.refreshAll();
-      } catch (err) {
-        announce(err.message || 'Could not rotate code.', 'error');
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    panel.querySelector('#leave-group-btn').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      if (!currentGroup) return;
-      btn.disabled = true;
-      btn.textContent = 'Leaving...';
-      try {
-        await window.LedgerApi.leaveGroup(currentGroup.id);
-        ctx.state.selectedGroupId = null;
-        announce(`Left "${currentGroup.name}"`, 'info');
-        await ctx.refreshAll();
-      } catch (err) {
-        announce(err.message || 'Could not leave group.', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Leave Group';
-      }
-    });
-
-    panel.querySelector('#approve-all-btn').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      if (!currentGroup) return;
-      btn.disabled = true;
-      btn.textContent = 'Approving...';
-      try {
-        const res = await window.LedgerApi.approveAllGroupExpenses(currentGroup.id);
-        announce(`Approved ${res.approvedCount || 0} pending splits`, 'success');
-        await ctx.refreshAll();
-      } catch (err) {
-        announce(err.message || 'Could not approve bills.', 'error');
-        btn.disabled = false;
-      }
+      const pendingCount = (document.getElementById('approve-all-btn')?.textContent || '').match(/\d+/)?.[0] || 'all';
+      confirmDialog({
+        title: 'Approve All Pending Bills?',
+        message: `Confirm approving ${pendingCount} pending shared bill(s) in ${currentGroup.name}?`,
+        confirmLabel: 'Approve All',
+        confirmBusyLabel: 'Approving...',
+        confirmClass: 'btn btn-primary',
+        onConfirm: async () => {
+          const res = await window.LedgerApi.approveAllGroupExpenses(currentGroup.id);
+          announce(`Approved ${res.approvedCount || 0} pending splits`, 'success');
+          await ctx.refreshAll();
+        },
+      });
     });
   }
 
-  window.LedgerViews.groups = { mount, refresh: loadGroupsPage };
+  async function openBillById(groupId, expenseId, ctx) {
+    try {
+      const detail = await window.LedgerApi.getGroupDetail(groupId);
+      currentGroup = detail.group;
+      currentMembers = detail.members || [];
+      const expense = (detail.expenses || []).find((e) => Number(e.id) === Number(expenseId));
+      if (!expense) {
+        return announce('Shared bill could not be found.', 'error');
+      }
+      openBillDetailModal(expense, ctx);
+    } catch (err) {
+      announce(err?.message || 'Could not load bill details.', 'error');
+    }
+  }
+
+  window.LedgerViews.groups = { mount, refresh: loadGroupsPage, openLoanToken, openBillById };
 })();

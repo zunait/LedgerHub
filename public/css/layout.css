@@ -239,7 +239,7 @@ body:not(.is-authenticated) .main-content {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
 }
 
 .auth-intro {
@@ -264,8 +264,8 @@ body:not(.is-authenticated) .main-content {
 .auth-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(26px, 4vw, 34px);
-  line-height: 1.15;
+  font-size: clamp(24px, 3.8vw, 34px);
+  line-height: 1.14;
   letter-spacing: -0.025em;
   font-weight: 800;
   color: #071A17;
@@ -274,20 +274,108 @@ body:not(.is-authenticated) .main-content {
 .auth-subtitle {
   margin: 0;
   font-size: 14.5px;
+  line-height: 1.5;
   color: var(--ink-sub);
-  max-width: 400px;
+  max-width: 420px;
+}
+
+.auth-highlights {
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.auth-highlight-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pine-ink);
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(11, 79, 70, 0.14);
+  box-shadow: 0 3px 10px rgba(7, 26, 23, 0.05);
 }
 
 .auth-card {
-  padding: 24px !important;
+  padding: 22px !important;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-soft);
+}
+
+.btn-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #FFFFFF;
+  color: #1F2937;
+  border: 1px solid #D3DDD9;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(7, 26, 23, 0.05);
+}
+
+.btn-google:hover:not(:disabled) {
+  background: #F7FAF9;
+  border-color: #B4C8C2;
 }
 
 .auth-forgot-wrap {
   text-align: center;
-  margin-top: 4px;
+  margin-top: 2px;
+}
+
+@media (min-width: 860px) {
+  .auth-shell {
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(360px, 420px);
+    align-items: center;
+    gap: 44px;
+    min-height: calc(100dvh - 135px);
+    padding-block: 10px;
+  }
+
+  .auth-intro {
+    text-align: left;
+    align-items: flex-start;
+    gap: 14px;
+    padding-right: 12px;
+  }
+
+  .auth-title {
+    font-size: clamp(32px, 3.6vw, 42px);
+    max-width: 480px;
+  }
+
+  .auth-subtitle {
+    font-size: 15.5px;
+    max-width: 450px;
+  }
+
+  .auth-highlights {
+    display: flex;
+  }
 }
 
 /* Mobile Floating Gooey Speed-Dial FAB + Bottom Pill Dock */

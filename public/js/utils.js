@@ -724,6 +724,7 @@
     message = 'Are you sure you want to continue?',
     confirmLabel = 'Delete',
     confirmBusyLabel = 'Deleting...',
+    confirmClass = 'btn btn-danger-ghost',
     onConfirm,
     onCancel,
   }) {
@@ -739,7 +740,7 @@
     });
     const confirmBtn = el('button', {
       type: 'button',
-      className: 'btn btn-danger-ghost',
+      className: confirmClass,
       textContent: confirmLabel,
       onClick: async () => {
         setFormError(errorBox, '');

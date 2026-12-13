@@ -8,6 +8,7 @@
   const AUTH_PUBLIC_PATHS = new Set([
     '/api/auth/login',
     '/api/auth/register',
+    '/api/auth/register/send-code',
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
     '/api/auth/verify-email/confirm',
@@ -86,9 +87,15 @@
     setCsrfToken,
     // System & Auth
     health: () => apiRequest('/api/health'),
+    getAuthProviders: () => apiRequest('/api/auth/providers'),
     me: () => apiRequest('/api/auth/me'),
     login: (payload) =>
       apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    sendSignupCode: (payload) =>
+      apiRequest('/api/auth/register/send-code', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
@@ -216,6 +223,10 @@
       apiRequest(`/api/groups/${encodeURIComponent(groupId)}/invite-code/rotate`, {
         method: 'POST',
       }),
+    rotateGroupInviteCode: (groupId) =>
+      apiRequest(`/api/groups/${encodeURIComponent(groupId)}/invite-code/rotate`, {
+        method: 'POST',
+      }),
     transferGroupOwnership: (groupId, userId) =>
       apiRequest(`/api/groups/${encodeURIComponent(groupId)}/transfer-ownership`, {
         method: 'POST',
@@ -224,6 +235,25 @@
     removeGroupMember: (groupId, memberId) =>
       apiRequest(
         `/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberId)}`,
+        {
+          method: 'DELETE',
+        }
+      ),
+    createGroupLoan: (groupId, payload) =>
+      apiRequest(`/api/groups/${encodeURIComponent(groupId)}/loans`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    getGroupLoanByToken: (token) =>
+      apiRequest(`/api/groups/loan-requests/${encodeURIComponent(token)}`),
+    respondGroupLoan: (token, status) =>
+      apiRequest(`/api/groups/loan-requests/${encodeURIComponent(token)}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      }),
+    cancelGroupLoan: (groupId, loanId) =>
+      apiRequest(
+        `/api/groups/${encodeURIComponent(groupId)}/loans/${encodeURIComponent(loanId)}`,
         {
           method: 'DELETE',
         }
@@ -334,6 +364,22 @@
       apiRequest('/api/notifications/clear', {
         method: 'POST',
         body: JSON.stringify({ alert_keys: alertKeys }),
+      }),
+
+    // Gmail AI Auto-Sync
+    getGmailStatus: () => apiRequest('/api/gmail/status'),
+    syncGmail: (payload) =>
+      apiRequest('/api/gmail/sync', {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }),
+    undoGmailSyncedItem: (id) =>
+      apiRequest(`/api/gmail/synced/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
+    disconnectGmail: () =>
+      apiRequest('/api/gmail/connection', {
+        method: 'DELETE',
       }),
 
     // Export, Audit & Demo Tools

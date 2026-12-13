@@ -18,7 +18,6 @@
     </div>
   </div>
   <div class="row-actions">
-    <button id="more-verify-btn" type="button" class="btn btn-bento-white btn-sm">Verify Email</button>
     <button id="more-pw-btn" type="button" class="btn btn-bento-ghost btn-sm">Change Password</button>
     <button id="more-security-btn" type="button" class="btn btn-bento-ghost btn-sm">Active Sessions</button>
     <button id="logout-btn" type="button" class="btn btn-bento-danger btn-sm">Log Out</button>
@@ -55,6 +54,58 @@
   </details>
 </article>
 
+<!-- 3. Gmail AI Auto-Tracker (Opt-in Read-Only Sync) -->
+<article id="gmail-sync-card" class="card card-textured">
+  <div class="kpi-head">
+    <div>
+      <h3 class="section-title">Gmail AI Expense Sync</h3>
+      <p class="muted" style="margin: 2px 0 0 0; font-size: 0.78rem;">Optional read-only scan to automatically detect receipts &amp; subscriptions.</p>
+    </div>
+    <span class="badge badge-neutral" id="gmail-status-badge">Checking...</span>
+  </div>
+
+  <div id="gmail-notice" class="alert alert-error hidden" role="status"></div>
+
+  <div id="gmail-disconnected-box" class="form-stack" style="gap: 10px;">
+    <p class="muted" style="margin: 0; font-size: 0.8125rem;">
+      Grant explicit read-only Gmail permission to scan new or previous emails for payment receipts and recurring subscriptions automatically.
+    </p>
+    <div class="row-actions">
+      <a id="gmail-connect-btn" href="/api/gmail/connect" class="btn btn-primary btn-sm">Connect Gmail (Read-Only)</a>
+    </div>
+  </div>
+
+  <div id="gmail-connected-box" class="form-stack hidden" style="gap: 12px;">
+    <div class="sub-tile" style="padding: 10px 12px;">
+      <div>
+        <strong id="gmail-email-label" style="font-size: 0.875rem;">--</strong>
+        <div class="muted" id="gmail-last-sync-label" style="font-size: 0.75rem;">Never synced yet</div>
+      </div>
+      <button id="gmail-disconnect-btn" type="button" class="btn btn-danger-ghost btn-sm">Disconnect</button>
+    </div>
+
+    <div class="grid-2" style="align-items: end;">
+      <div class="field">
+        <label for="gmail-sync-mode">Scan Range</label>
+        <select id="gmail-sync-mode" class="currency-select">
+          <option value="new">New emails since last sync</option>
+          <option value="previous_7">Previous emails (Last 7 days)</option>
+          <option value="previous_30">Previous emails (Last 30 days)</option>
+          <option value="previous_90">Previous emails (Last 90 days)</option>
+        </select>
+      </div>
+      <div class="row-actions">
+        <button id="gmail-sync-btn" type="button" class="btn btn-primary btn-sm">Sync Emails Now</button>
+      </div>
+    </div>
+
+    <div id="gmail-recent-wrap" class="form-stack hidden" style="gap: 6px;">
+      <strong style="font-size: 0.8125rem;">Recent AI Detections</strong>
+      <div id="gmail-recent-list" class="ledger-divide"></div>
+    </div>
+  </div>
+</article>
+
 <!-- Templates -->
 <template id="change-pw-tpl">
   <form class="form-stack" novalidate>
@@ -68,20 +119,5 @@
       <input id="pw-next" type="password" autocomplete="new-password" minlength="8" required />
     </div>
     <button type="submit" class="btn btn-primary btn-block">Update Password</button>
-  </form>
-</template>
-
-<template id="verify-email-tpl">
-  <form class="form-stack" novalidate>
-    <div class="alert alert-error hidden" role="alert"></div>
-    <div class="alert alert-success hidden" role="status"></div>
-    <div>
-      <button id="req-verify-btn" type="button" class="btn btn-secondary btn-sm">Send Verification Token</button>
-    </div>
-    <div class="field">
-      <label for="verify-email-token">Verification Token</label>
-      <input id="verify-email-token" type="text" placeholder="Paste verification token" required />
-    </div>
-    <button type="submit" class="btn btn-primary btn-block">Confirm Email</button>
   </form>
 </template>

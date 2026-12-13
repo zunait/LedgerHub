@@ -429,16 +429,36 @@ test('end-to-end settlements endpoints: summary, group detail, validation, and i
     .prepare('SELECT COUNT(*) AS cnt FROM shared_expenses WHERE group_id = ?')
     .get(group1Id).cnt;
 
-  // Record first settlement: Charlie pays Alice 1500 (default payer_id from req.user.id)
+  // Neither payer (Charlie) nor uninvolved member (Bob) may unilaterally mark Alice as paid
+  for (const actor of [charlie, bob]) {
+    const blockedSettle = await fetch(`${baseUrl}/api/settlements`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: actor.cookie,
+        'X-CSRF-Token': actor.csrfToken,
+      },
+      body: JSON.stringify({
+        group_id: group1Id,
+        payer_id: charlie.user.id,
+        receiver_id: alice.user.id,
+        amount_cents: 1500,
+      }),
+    });
+    assert.equal(blockedSettle.status, 403);
+  }
+
+  // Record first settlement: receiver (Alice) confirms Charlie paid Alice 1500
   const settle1Res = await fetch(`${baseUrl}/api/settlements`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Cookie: charlie.cookie,
-      'X-CSRF-Token': charlie.csrfToken,
+      Cookie: alice.cookie,
+      'X-CSRF-Token': alice.csrfToken,
     },
     body: JSON.stringify({
       group_id: group1Id,
+      payer_id: charlie.user.id,
       receiver_id: alice.user.id,
       amount_cents: 1500,
       note: 'Venmo utilities share',

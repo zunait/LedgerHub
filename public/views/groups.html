@@ -1,124 +1,139 @@
-<div class="dashboard-header">
-  <div class="page-controls">
-    <h2 class="page-title" style="margin: 0;" tabindex="-1">Groups</h2>
-    <div id="groups-pill-row" class="pill-row hidden"></div>
-    <select id="group-selector-dropdown" class="currency-select hidden" aria-label="Select group" style="min-width: 200px; max-width: 320px; min-height: 38px; padding: 6px 40px 6px 12px;"></select>
+<!-- LEVEL 1: Groups Directory -->
+<section id="groups-list-section" class="form-stack">
+  <div class="dashboard-header">
+    <div>
+      <h2 class="page-title" tabindex="-1">Groups</h2>
+      <p class="page-subtitle">Tap a group to split bills or request a QR loan.</p>
+    </div>
+    <div class="page-controls">
+      <button id="join-group-btn" type="button" class="btn btn-secondary">Join by Code</button>
+      <button id="new-group-btn" type="button" class="btn btn-primary">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        <span>New Group</span>
+      </button>
+    </div>
   </div>
-  <div class="page-controls">
-    <button id="join-group-btn" type="button" class="btn btn-secondary">Join by Code</button>
-    <button id="new-group-btn" type="button" class="btn btn-primary">
-      <span class="material-symbols-outlined" aria-hidden="true">add</span>
-      <span>New Group</span>
-    </button>
-  </div>
-</div>
 
-<!-- Empty State -->
-<section id="groups-empty" class="empty-bento j-indigo hidden" style="max-width: 520px; margin: 12px auto;">
-  <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
-  <h3 class="empty-bento-title">Split bills fairly</h3>
-  <p class="empty-bento-sub">Create a group for roommates or trips, or join with an invite code.</p>
-  <div class="row-actions" style="justify-content: center; margin-top: 4px;">
-    <button id="empty-new-group-btn" type="button" class="btn btn-bento-white btn-sm">
-      <span class="material-symbols-outlined" aria-hidden="true">add</span>
-      <span>New Group</span>
-    </button>
-    <button id="empty-join-group-btn" type="button" class="btn btn-bento-ghost btn-sm">Join by Code</button>
-  </div>
+  <section class="card card-textured" id="groups-directory-card">
+    <div id="groups-empty" class="empty-bento j-indigo hidden">
+      <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+      <h3 class="empty-bento-title">Split bills fairly</h3>
+      <p class="empty-bento-sub">Create a group for roommates or trips, or join with an invite code above.</p>
+    </div>
+
+    <div id="groups-directory-tray" class="hidden">
+      <div id="groups-directory-list" class="form-stack"></div>
+    </div>
+  </section>
 </section>
 
-<!-- Workspace -->
-<div id="groups-workspace" class="app-view hidden">
-  <div class="grid-2">
-    <article id="who-pays-whom-card" class="card card-textured" style="justify-content: space-between; height: 100%;">
-      <div class="form-stack">
-        <header>
-          <h3 class="section-title">Who Pays Whom</h3>
-          <p class="muted" style="margin: 2px 0 0 0; font-size: 0.75rem;">Calculated automatically from approved bills. Click Mark Paid after money is sent.</p>
-        </header>
-        <div id="transfers-settled-banner" class="alert alert-success hidden">
-          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-          <span>Everyone is settled up!</span>
-        </div>
-        <div id="transfers-list" class="form-stack"></div>
-      </div>
-
-      <details class="drawer-section">
-        <summary id="settlement-history-summary" class="drawer-summary">Settlement History (0)</summary>
-        <p id="settlement-history-empty" class="muted" style="margin: 8px 0 0 0; font-size: 0.8125rem;">No settlements recorded yet.</p>
-        <div id="settlement-history-list" class="form-stack hidden" style="margin-top: 8px;"></div>
-      </details>
-    </article>
-
-    <article id="group-summary-card" class="card card-textured bento-kpi j-indigo" style="height: 100%;">
-      <header class="kpi-head">
-        <div>
-          <h3 class="section-title" id="group-summary-name">Group</h3>
-          <p class="muted" id="group-summary-count" style="margin: 2px 0 0 0; font-size: 0.75rem;">0 members</p>
-        </div>
-        <button id="invite-code-btn" type="button" class="invite-btn" aria-label="Copy group invite code">
-          <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
-          <span id="invite-code-text">------</span>
-        </button>
-      </header>
-
-      <div id="members-list" class="ledger-divide"></div>
-
-      <div class="row-actions" style="margin-top: auto; padding-top: 6px;">
-        <button id="add-friend-btn" type="button" class="btn btn-bento-white btn-sm">+ Add Friend</button>
-        <button id="rotate-code-btn" type="button" class="btn btn-bento-ghost btn-sm hidden">Rotate Code</button>
-        <button id="leave-group-btn" type="button" class="btn btn-bento-danger btn-sm">Leave Group</button>
-      </div>
-    </article>
+<!-- LEVEL 2: Inside One Group -->
+<section id="groups-detail-section" class="form-stack hidden">
+  <div class="group-detail-nav">
+    <button id="groups-back-btn" type="button" class="pill-count">
+      <span class="material-symbols-outlined" style="font-size: 16px; vertical-align: -3px;" aria-hidden="true">arrow_back</span>
+      <span>All Groups</span>
+    </button>
+    <button id="group-members-btn" type="button" class="pill-count">Members · Settings</button>
   </div>
 
-  <section class="card card-textured" id="shared-bills-card">
+  <!-- Hero Balance & Primary Actions -->
+  <article id="group-summary-card" class="card card-textured bento-kpi j-indigo">
     <header class="kpi-head">
       <div>
-        <h3 class="section-title">Shared Bills</h3>
-        <p class="muted" style="margin: 2px 0 0 0; font-size: 0.75rem;">1. Add a bill &amp; pick split · 2. Each member approves · 3. Pay &amp; Mark Paid above.</p>
+        <h2 class="section-title" id="group-summary-name" style="margin: 0; font-size: 1.35rem; color: #FFFFFF;">Group</h2>
+        <p class="muted" id="group-summary-count" style="margin: 2px 0 0 0; font-size: 0.78rem;">0 members</p>
       </div>
-      <div class="row-actions">
-        <button id="approve-all-btn" type="button" class="btn btn-soft btn-sm hidden">Approve All</button>
-        <button id="add-bill-btn" type="button" class="btn btn-primary">
-          <span class="material-symbols-outlined" aria-hidden="true">add</span>
-          <span>Add Shared Bill</span>
-        </button>
-      </div>
+      <button id="invite-code-btn" type="button" class="invite-btn" aria-label="Copy group invite code">
+        <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+        <span id="invite-code-text">------</span>
+      </button>
+    </header>
+
+    <div>
+      <div class="group-hero-balance tabular-nums" id="group-my-net-val">৳0.00</div>
+      <p class="muted" id="group-my-net-sub" style="margin: 4px 0 0 0; font-size: 0.8125rem;">All settled</p>
+    </div>
+
+    <div class="hero-btns">
+      <button id="add-bill-btn" type="button" class="btn-hero-white">+ Add Bill</button>
+      <button id="add-group-loan-btn" type="button" class="btn-hero-ghost">+ Friend Loan (QR)</button>
+    </div>
+  </article>
+
+  <!-- Who Pays Whom (Auto-Simplified including QR Loans) -->
+  <article id="who-pays-whom-card" class="card card-textured">
+    <header>
+      <h3 class="section-title">Who Pays Whom</h3>
+      <p class="muted" style="margin: 2px 0 0 0; font-size: 0.75rem;">Auto-simplified from approved bills and QR loans.</p>
+    </header>
+    <div id="transfers-settled-banner" class="alert alert-success hidden">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      <span>Everyone is settled up!</span>
+    </div>
+    <div id="transfers-list" class="form-stack"></div>
+  </article>
+
+  <!-- Compact Group Bills & QR Loans List -->
+  <section class="card card-textured" id="shared-bills-card">
+    <header class="kpi-head">
+      <h3 class="section-title">Bills &amp; Group Loans</h3>
+      <button id="approve-all-btn" type="button" class="btn btn-soft btn-sm hidden">Approve All</button>
     </header>
 
     <div id="bills-empty" class="empty-state hidden">
-      <p class="muted" style="margin: 0 0 14px 0;">No shared bills in this group yet.</p>
-      <button id="empty-add-bill-btn" type="button" class="btn btn-primary btn-sm">
-        <span class="material-symbols-outlined" aria-hidden="true">add</span>
-        <span>Add Shared Bill</span>
-      </button>
+      <p class="muted" style="margin: 0 0 12px 0;">No bills or group loans yet.</p>
+      <div class="row-actions" style="justify-content: center;">
+        <button id="empty-add-bill-btn" type="button" class="btn btn-primary btn-sm">+ Add Bill</button>
+        <button id="empty-add-loan-btn" type="button" class="btn btn-secondary btn-sm">+ Friend Loan (QR)</button>
+      </div>
     </div>
 
-    <div id="bills-list" class="ledger-divide"></div>
+    <div id="bills-list" class="form-stack"></div>
   </section>
-</div>
+</section>
 
 <!-- Templates -->
-<template id="shared-bill-tpl">
-  <article class="group-expense-row" style="flex-direction: column; align-items: stretch;">
-    <div class="kpi-head">
-      <div>
-        <div class="row-actions">
-          <h4 class="row-title bill-desc" style="margin: 0; font-size: 1rem;"></h4>
-          <span class="badge bill-status"></span>
-          <span class="badge badge-neutral bill-locked hidden" style="font-size: 0.6875rem;">Locked</span>
-          <span class="badge badge-pending bill-adj hidden" style="font-size: 0.6875rem;">Adjustment</span>
+<template id="group-dir-card-tpl">
+  <button type="button" class="loan-card group-dir-card card-textured clickable-card">
+    <div class="loan-card-top">
+      <div class="row-left">
+        <span class="squircle sq-indigo loan-squircle"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+        <div class="loan-copy">
+          <span class="row-title g-dir-name"></span>
+          <div class="loan-meta">
+            <span class="muted g-dir-members"></span>
+            <span class="badge badge-pending g-dir-pending hidden"></span>
+          </div>
         </div>
-        <p class="muted bill-meta" style="margin: 4px 0 0 0; font-size: 0.75rem;"></p>
       </div>
-      <span class="row-amount tabular-nums bill-total" style="font-size: 1.125rem;"></span>
+      <div class="loan-right">
+        <span class="row-amount tabular-nums loan-amt g-dir-net"></span>
+        <span class="material-symbols-outlined loan-chevron" aria-hidden="true">chevron_right</span>
+      </div>
     </div>
-    <div class="kpi-head">
-      <div class="row-actions bill-chips"></div>
-      <div class="row-actions bill-actions"></div>
+  </button>
+</template>
+
+<template id="group-item-card-tpl">
+  <button type="button" class="loan-card group-item-card card-textured clickable-card">
+    <div class="loan-card-top">
+      <div class="row-left">
+        <span class="squircle loan-squircle g-item-sq"><span class="material-symbols-outlined g-item-icon" aria-hidden="true"></span></span>
+        <div class="loan-copy">
+          <span class="row-title g-item-title"></span>
+          <div class="loan-meta">
+            <span class="badge g-item-badge"></span>
+            <span class="muted g-item-sub"></span>
+          </div>
+        </div>
+      </div>
+      <div class="loan-right">
+        <span class="row-amount tabular-nums loan-amt g-item-amt"></span>
+        <span class="material-symbols-outlined loan-chevron" aria-hidden="true">chevron_right</span>
+      </div>
     </div>
-  </article>
+  </button>
 </template>
 
 <template id="new-group-tpl">
@@ -160,6 +175,36 @@
     <div class="modal-actions">
       <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
       <button type="submit" class="btn btn-primary modal-submit">Add Friend</button>
+    </div>
+  </form>
+</template>
+
+<template id="group-loan-tpl">
+  <form class="form-stack" novalidate>
+    <div class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label>Direction</label>
+      <div class="segmented tab-row">
+        <button id="gloan-borrow-btn" type="button" class="tab-btn active" aria-pressed="true">I Borrowed</button>
+        <button id="gloan-lend-btn" type="button" class="tab-btn" aria-pressed="false">I Lent</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="gloan-friend" id="gloan-friend-label">From Group Member</label>
+      <select id="gloan-friend" required></select>
+    </div>
+    <div class="field">
+      <label for="gloan-amount" id="gloan-amt-label">Amount</label>
+      <input id="gloan-amount" type="text" class="tabular-nums" placeholder="500.00" inputmode="decimal" required />
+    </div>
+    <div class="field">
+      <label for="gloan-note">Note (Optional)</label>
+      <input id="gloan-note" type="text" placeholder="e.g. Mess dinner cash" maxlength="160" />
+    </div>
+    <p class="field-hint" style="margin: 0;">Generates a QR code for your friend to scan and approve as proof.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary modal-submit">Create QR Request</button>
     </div>
   </form>
 </template>

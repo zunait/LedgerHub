@@ -353,55 +353,90 @@
     };
 
     pendingApprovals.forEach((item) => {
+      const detailsBtn = el('button', {
+        type: 'button',
+        className: 'chip-btn',
+        textContent: 'Details',
+        onClick: () => window.LedgerViews.groups?.openBillById?.(item.groupId, item.expenseId, ctx),
+      });
       const approveBtn = el('button', { type: 'button', className: 'chip-btn main', textContent: '✓ Approve' });
       const disputeBtn = el('button', { type: 'button', className: 'chip-btn danger', textContent: '✕ Dispute' });
-      const act = async (status) => {
-        approveBtn.disabled = disputeBtn.disabled = true;
-        try {
-          await api.confirmSharedExpense(item.groupId, item.expenseId, status);
-          announce(status === 'confirmed' ? 'Bill approved.' : 'Bill disputed.', 'success');
-          await ctx.refreshAll();
-        } catch (err) {
-          announce(err.message || 'Action failed.', 'error');
-          approveBtn.disabled = disputeBtn.disabled = false;
-        }
+      const confirmAction = (status) => {
+        const isApprove = status === 'confirmed';
+        confirmDialog({
+          title: isApprove ? 'Approve Your Share?' : 'Dispute Shared Bill?',
+          message: isApprove
+            ? `Approve your ${formatCents(item.share_cents)} share of "${item.description}" paid by ${item.paid_by_name} in ${item.groupName}?`
+            : `Dispute "${item.description}" (${formatCents(item.total_cents)}) in ${item.groupName}? This rejects the bill from group balances.`,
+          confirmLabel: isApprove ? 'Approve Share' : 'Dispute Bill',
+          confirmBusyLabel: isApprove ? 'Approving...' : 'Disputing...',
+          confirmClass: isApprove ? 'btn btn-primary' : 'btn btn-danger-ghost',
+          onConfirm: async () => {
+            const res = await api.confirmSharedExpense(item.groupId, item.expenseId, status);
+            const msg =
+              status === 'rejected'
+                ? 'Bill disputed.'
+                : res?.expense?.status === 'confirmed'
+                  ? 'Bill fully approved & added to group balance!'
+                  : 'Your share approved! Waiting for other members.';
+            announce(msg, status === 'confirmed' ? 'success' : 'info');
+            await ctx.refreshAll();
+          },
+        });
       };
-      approveBtn.addEventListener('click', () => act('confirmed'));
-      disputeBtn.addEventListener('click', () => act('rejected'));
+      approveBtn.addEventListener('click', () => confirmAction('confirmed'));
+      disputeBtn.addEventListener('click', () => confirmAction('rejected'));
       buildPendingCard(
         'teal',
         'rgba(13, 148, 136, 0.055)',
         `${item.description} (${formatCents(item.total_cents)})`,
         `${item.groupName} · ${item.paid_by_name} paid · Your share ${formatCents(item.share_cents)}`,
-        [approveBtn, disputeBtn]
+        [detailsBtn, approveBtn, disputeBtn]
       );
     });
 
     pendingTransfers.forEach((tr) => {
-      const markBtn = el('button', { type: 'button', className: 'chip-btn main', textContent: '✓ Mark Paid' });
-      markBtn.addEventListener('click', async () => {
-        markBtn.disabled = true;
-        try {
-          await api.createSettlement({
-            group_id: tr.groupId,
-            payer_id: tr.fromUserId,
-            receiver_id: tr.toUserId,
-            amount_cents: tr.amountCents,
-            note: 'Settled from Home',
-          });
-          announce('Group payment settled.', 'success');
-          await ctx.refreshAll();
-        } catch (err) {
-          announce(err.message || 'Could not settle payment.', 'error');
-          markBtn.disabled = false;
-        }
+      const detailsBtn = el('button', {
+        type: 'button',
+        className: 'chip-btn',
+        textContent: 'Details',
+        onClick: () => {
+          ctx.state.selectedGroupId = tr.groupId;
+          ctx.state.groupsViewMode = 'detail';
+          ctx.navigate('groups');
+        },
       });
+      const actionBtns = [detailsBtn];
+      if (!tr.iAmPayer) {
+        const markBtn = el('button', { type: 'button', className: 'chip-btn main', textContent: '✓ Mark Received' });
+        markBtn.addEventListener('click', () => {
+          confirmDialog({
+            title: 'Confirm Payment Received?',
+            message: `Confirm ${tr.fromName} paid you ${formatCents(tr.amountCents)} in ${tr.groupName}?`,
+            confirmLabel: 'Mark Received',
+            confirmBusyLabel: 'Recording...',
+            confirmClass: 'btn btn-primary',
+            onConfirm: async () => {
+              await api.createSettlement({
+                group_id: tr.groupId,
+                payer_id: tr.fromUserId,
+                receiver_id: tr.toUserId,
+                amount_cents: tr.amountCents,
+                note: 'Confirmed received from Home',
+              });
+              announce('Group payment settled.', 'success');
+              await ctx.refreshAll();
+            },
+          });
+        });
+        actionBtns.push(markBtn);
+      }
       buildPendingCard(
         tr.iAmPayer ? 'red' : 'teal',
         tr.iAmPayer ? 'rgba(220, 38, 38, 0.05)' : 'rgba(13, 148, 136, 0.055)',
         tr.iAmPayer ? `You owe ${tr.toName} ${formatCents(tr.amountCents)}` : `${tr.fromName} owes you ${formatCents(tr.amountCents)}`,
-        `${tr.groupName} · Approved bill balance`,
-        [markBtn]
+        tr.iAmPayer ? `${tr.groupName} · Pay ${tr.toName} (${tr.toName} confirms receipt)` : `${tr.groupName} · Approved bill balance`,
+        actionBtns
       );
     });
 
@@ -409,16 +444,16 @@
     activeLoansList.slice(0, 4).forEach((loan) => {
       const isOverdue = (loan.effective_status || loan.status) === 'overdue';
       const isLent = loan.direction === 'lent';
+      const detailsBtn = el('button', {
+        type: 'button',
+        className: 'chip-btn',
+        textContent: 'Details',
+        onClick: () => window.LedgerViews.loans?.openLoanDetailModal?.(loan, ctx),
+      });
       const repayBtn = el('button', { type: 'button', className: 'chip-btn main', textContent: isLent ? '✓ Mark Paid' : '✓ Mark Repaid' });
-      repayBtn.addEventListener('click', async () => {
-        repayBtn.disabled = true;
-        try {
-          await api.repayLoan(loan.id);
-          announce('Loan marked as repaid.', 'success');
-          await ctx.refreshAll();
-        } catch (err) {
-          announce(err.message || 'Could not update loan.', 'error');
-          repayBtn.disabled = false;
+      repayBtn.addEventListener('click', () => {
+        if (window.LedgerViews.loans?.openPaymentModal) {
+          window.LedgerViews.loans.openPaymentModal(loan, ctx);
         }
       });
       buildPendingCard(
@@ -426,7 +461,7 @@
         isOverdue ? 'rgba(220, 38, 38, 0.05)' : 'rgba(217, 119, 6, 0.055)',
         isLent ? `${loan.counterparty_name} owes you ${formatCents(loan.remaining_cents ?? loan.amount_cents)}` : `Borrowed from ${loan.counterparty_name} · ${formatCents(loan.remaining_cents ?? loan.amount_cents)}`,
         `${isOverdue ? 'Overdue since' : 'Due'} ${formatDateLabel(loan.due_date)}${loan.note ? ` · ${loan.note}` : ''}`,
-        [repayBtn]
+        [detailsBtn, repayBtn]
       );
     });
 

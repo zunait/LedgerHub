@@ -223,6 +223,13 @@ router.post('/', (req, res) => {
       };
     }
 
+    if (req.user.id !== receiverId) {
+      return {
+        status: 403,
+        error: 'Only the payment receiver can mark this transfer as paid',
+      };
+    }
+
     const currency = group.base_currency || 'USD';
     const fxMicros = getFxMicrosForCurrency(currency);
 

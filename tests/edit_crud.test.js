@@ -279,10 +279,10 @@ test('groups support add-by-email, approve-all, pending settlements, and safe le
   });
   assert.equal(leaveBlocked.status, 409);
 
-  // Settle up, then leave succeeds
-  await fetch(`${baseUrl}/api/settlements`, {
+  // Receiver (Alice) confirms Bob paid 20000, then Bob leaves cleanly
+  const settleOkRes = await fetch(`${baseUrl}/api/settlements`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: bob.cookie, 'X-CSRF-Token': bob.csrfToken },
+    headers: { 'Content-Type': 'application/json', Cookie: alice.cookie, 'X-CSRF-Token': alice.csrfToken },
     body: JSON.stringify({
       group_id: group.id,
       payer_id: bob.user.id,
@@ -290,6 +290,7 @@ test('groups support add-by-email, approve-all, pending settlements, and safe le
       amount_cents: 20000,
     }),
   });
+  assert.equal(settleOkRes.status, 201);
 
   const leaveOk = await fetch(`${baseUrl}/api/groups/${group.id}/leave`, {
     method: 'POST',

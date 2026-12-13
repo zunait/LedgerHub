@@ -53,6 +53,24 @@ function computeGroupBalances(db, groupId) {
     )
     .all(groupId);
 
+  const loanLentRows = db
+    .prepare(
+      `SELECT lender_id AS userId, COALESCE(SUM(amount_cents), 0) AS total
+       FROM group_loan_requests
+       WHERE group_id = ? AND status = 'approved'
+       GROUP BY lender_id`
+    )
+    .all(groupId);
+
+  const loanBorrowedRows = db
+    .prepare(
+      `SELECT borrower_id AS userId, COALESCE(SUM(amount_cents), 0) AS total
+       FROM group_loan_requests
+       WHERE group_id = ? AND status = 'approved'
+       GROUP BY borrower_id`
+    )
+    .all(groupId);
+
   const toMap = (rows) => {
     const map = new Map();
     for (const row of rows) {
@@ -63,14 +81,16 @@ function computeGroupBalances(db, groupId) {
 
   const paidByUser = toMap(paidRows);
   const owedByUser = toMap(owedRows);
+  const loanLentByUser = toMap(loanLentRows);
+  const loanBorrowedByUser = toMap(loanBorrowedRows);
   const settledPaidByUser = toMap(settlementsPaidRows);
   const settledReceivedByUser = toMap(settlementsReceivedRows);
 
   const netMap = {};
   const balances = members.map((member) => {
     const userId = Number(member.userId);
-    const paidCents = paidByUser.get(userId) || 0;
-    const owedCents = owedByUser.get(userId) || 0;
+    const paidCents = (paidByUser.get(userId) || 0) + (loanLentByUser.get(userId) || 0);
+    const owedCents = (owedByUser.get(userId) || 0) + (loanBorrowedByUser.get(userId) || 0);
     const settlementsPaidCents = settledPaidByUser.get(userId) || 0;
     const settlementsReceivedCents = settledReceivedByUser.get(userId) || 0;
     const netCents =

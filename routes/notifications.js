@@ -124,6 +124,37 @@ router.get('/', (req, res) => {
     }
   }
 
+  // 3b. Pending QR group loan approvals
+  const pendingGroupLoans = db
+    .prepare(
+      `SELECT glr.id, glr.group_id AS groupId, g.name AS groupName, g.base_currency AS currency,
+              glr.amount_cents, glr.qr_token, reqUser.name AS requesterName,
+              glr.lender_id, glr.borrower_id
+       FROM group_loan_requests glr
+       JOIN groups g ON g.id = glr.group_id
+       JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = glr.approver_id
+       JOIN users reqUser ON reqUser.id = glr.requested_by
+       WHERE glr.approver_id = ? AND gm.left_at IS NULL AND glr.status = 'pending'
+       ORDER BY glr.id DESC`
+    )
+    .all(req.user.id);
+
+  for (const gl of pendingGroupLoans) {
+    const isLending = Number(gl.lender_id) === req.user.id;
+    alerts.push({
+      key: `group-loan-${gl.id}`,
+      type: 'group_loan',
+      severity: 'info',
+      title: isLending ? `${gl.requesterName} requested loan` : `Confirm loan from ${gl.requesterName}`,
+      detail: gl.groupName,
+      amount_cents: Number(gl.amount_cents),
+      currency: gl.currency || reportingCurrency,
+      groupId: Number(gl.groupId),
+      qrToken: gl.qr_token,
+      view: 'groups',
+    });
+  }
+
   // 4. Overdue loans
   const today = getDateInTimeZone(req.user.timezone);
   const overdueLoans = db

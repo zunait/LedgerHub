@@ -288,9 +288,40 @@
     openDialog(isEdit ? 'Edit Loan' : 'Log Loan', form);
   }
 
+  function buildPaymentFormDom() {
+    if (document.getElementById('loan-payment-tpl')) {
+      return cloneTemplate('loan-payment-tpl');
+    }
+    return el(
+      'form',
+      { className: 'form-stack', noValidate: true },
+      el('div', { className: 'alert alert-error hidden', role: 'alert' }),
+      el('p', { className: 'muted tabular-nums', id: 'loan-pay-remaining', style: 'margin: 0; font-size: 0.8125rem;' }),
+      el(
+        'div',
+        { className: 'field' },
+        el('label', { htmlFor: 'loan-pay-amount', id: 'loan-pay-amt-label', textContent: 'Payment Amount' }),
+        el('input', { id: 'loan-pay-amount', type: 'text', className: 'tabular-nums', placeholder: '0.00', required: true, inputMode: 'decimal' })
+      ),
+      el(
+        'div',
+        { className: 'field' },
+        el('label', { htmlFor: 'loan-pay-note', textContent: 'Note (Optional)' }),
+        el('input', { id: 'loan-pay-note', type: 'text', placeholder: 'Optional note (e.g. Partial cash)', maxLength: 140 })
+      ),
+      el(
+        'div',
+        { className: 'modal-actions' },
+        el('button', { type: 'button', className: 'btn btn-secondary modal-cancel', textContent: 'Cancel' }),
+        el('button', { type: 'submit', className: 'btn btn-primary modal-submit', textContent: 'Record Payment' })
+      ),
+      el('div', { id: 'loan-pay-history', className: 'drawer-section' }, el('p', { className: 'muted', style: 'margin: 0; font-size: 0.75rem;', textContent: 'Loading payment history...' }))
+    );
+  }
+
   async function openPaymentModal(loan, ctx) {
     const remainingCents = Number(loan.remaining_cents ?? loan.amount_cents);
-    const form = cloneTemplate('loan-payment-tpl');
+    const form = buildPaymentFormDom();
     const errorBox = form.querySelector('.alert-error');
     const amtInput = form.querySelector('#loan-pay-amount');
     const noteInput = form.querySelector('#loan-pay-note');
@@ -389,5 +420,5 @@
     });
   }
 
-  window.LedgerViews.loans = { mount, refresh: loadLoansPage };
+  window.LedgerViews.loans = { mount, refresh: loadLoansPage, openPaymentModal, openLoanDetailModal };
 })();

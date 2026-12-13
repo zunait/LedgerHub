@@ -340,3 +340,82 @@ test('group creation, listing, joining, access control, shared expenses, and con
     }
   }
 });
+
+test('group QR loan request requires approver confirmation and merges into A->B->C settlement simplification', async () => {
+  const alice = await registerUser('Alice QR', 'alice.qr@example.com');
+  const bob = await registerUser('Bob QR', 'bob.qr@example.com');
+  const carol = await registerUser('Carol QR', 'carol.qr@example.com');
+
+  const { data: created } = await apiJson('/api/groups', {
+    method: 'POST',
+    cookie: alice.cookie,
+    body: { name: 'Chai Club', base_currency: 'BDT' },
+  });
+  const group = created.group;
+
+  await apiJson('/api/groups/join', { method: 'POST', cookie: bob.cookie, body: { invite_code: group.invite_code } });
+  await apiJson('/api/groups/join', { method: 'POST', cookie: carol.cookie, body: { invite_code: group.invite_code } });
+
+  // Bob pays 1000 split with Carol (Carol owes Bob 500)
+  const billRes = await apiJson(`/api/groups/${group.id}/expenses`, {
+    method: 'POST',
+    cookie: bob.cookie,
+    body: {
+      description: 'Chai & snacks',
+      total_cents: 1000,
+      split_type: 'equal',
+      expense_date: '2026-12-13',
+      paid_by: bob.user.id,
+      participant_ids: [bob.user.id, carol.user.id],
+    },
+  });
+  assert.equal(billRes.status, 201);
+  const carolConfirm = await apiJson(`/api/groups/${group.id}/expenses/${billRes.data.expense.id}/confirm`, {
+    method: 'POST',
+    cookie: carol.cookie,
+    body: { status: 'confirmed' },
+  });
+  assert.equal(carolConfirm.status, 200);
+
+  // Bob borrows 500 from Alice via QR Loan Request -> approver must be Alice
+  const qrRes = await apiJson(`/api/groups/${group.id}/loans`, {
+    method: 'POST',
+    cookie: bob.cookie,
+    body: { friend_id: alice.user.id, mode: 'borrow', amount_cents: 500, note: 'Bus cash' },
+  });
+  assert.equal(qrRes.status, 201);
+  assert.equal(qrRes.data.loanRequest.status, 'pending');
+  assert.equal(qrRes.data.loanRequest.approver_id, alice.user.id);
+  const token = qrRes.data.loanRequest.qr_token;
+  assert.ok(token && token.length >= 16);
+
+  // Carol cannot approve Alice's QR loan request
+  const carolTry = await apiJson(`/api/groups/loan-requests/${token}/respond`, {
+    method: 'POST',
+    cookie: carol.cookie,
+    body: { status: 'approved' },
+  });
+  assert.equal(carolTry.status, 403);
+
+  // Alice views via QR token & approves
+  const lookup = await apiJson(`/api/groups/loan-requests/${token}`, { cookie: alice.cookie });
+  assert.equal(lookup.status, 200);
+  assert.equal(lookup.data.loanRequest.group_name, 'Chai Club');
+
+  const aliceApprove = await apiJson(`/api/groups/loan-requests/${token}/respond`, {
+    method: 'POST',
+    cookie: alice.cookie,
+    body: { status: 'approved' },
+  });
+  assert.equal(aliceApprove.status, 200);
+  assert.equal(aliceApprove.data.loanRequest.status, 'approved');
+  assert.equal(aliceApprove.data.loanRequest.approved_by, alice.user.id);
+
+  // Settlements simplify Carol->Bob(500) + Bob->Alice(500) into ONE direct transfer Carol->Alice(500)
+  const settleRes = await apiJson(`/api/settlements/group/${group.id}`, { cookie: alice.cookie });
+  assert.equal(settleRes.status, 200);
+  assert.equal(settleRes.data.simplifiedTransfers.length, 1);
+  assert.equal(settleRes.data.simplifiedTransfers[0].fromUserId, carol.user.id);
+  assert.equal(settleRes.data.simplifiedTransfers[0].toUserId, alice.user.id);
+  assert.equal(settleRes.data.simplifiedTransfers[0].amountCents, 500);
+});

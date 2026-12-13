@@ -44,38 +44,6 @@
   </div>
 </article>
 
-<!-- Expenses Card -->
-<section class="card card-textured" id="expenses-card">
-  <header class="kpi-head">
-    <h3 class="section-title tabular-nums" id="expenses-title">Expenses (0)</h3>
-    <span class="row-amount tabular-nums" id="expenses-total">Total --</span>
-  </header>
-
-  <div id="expenses-empty" class="empty-bento j-teal hidden">
-    <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
-    <p class="empty-bento-title" id="expenses-empty-title">No expenses recorded yet.</p>
-    <p class="empty-bento-sub">Log a meal, coffee, or textbook for this month.</p>
-    <button type="button" class="btn btn-bento-white btn-sm" id="expenses-empty-add-btn">
-      <span class="material-symbols-outlined" aria-hidden="true">add</span>
-      <span>Add Expense</span>
-    </button>
-  </div>
-
-  <div id="expenses-toolbar" class="filter-toolbar hidden">
-    <input id="personal-search-input" type="search" placeholder="Search note or category..." aria-label="Search expenses" />
-    <select id="personal-category-filter" aria-label="Filter by category">
-      <option value="all">All Categories</option>
-    </select>
-    <select id="personal-sort-select" aria-label="Sort expenses">
-      <option value="date_desc">Newest first</option>
-      <option value="amount_desc">Highest amount</option>
-      <option value="amount_asc">Lowest amount</option>
-    </select>
-  </div>
-
-  <div id="expenses-list" class="form-stack"></div>
-</section>
-
 <!-- Insights & Charts Card -->
 <section class="card card-textured" id="insights-card">
   <header class="kpi-head">
@@ -158,6 +126,38 @@
 
     <div id="advisor-answer" class="sub-tile-stack hidden"></div>
   </div>
+</section>
+
+<!-- Expenses Card -->
+<section class="card card-textured" id="expenses-card">
+  <header class="kpi-head">
+    <h3 class="section-title tabular-nums" id="expenses-title">Expenses (0)</h3>
+    <span class="row-amount tabular-nums" id="expenses-total">Total --</span>
+  </header>
+
+  <div id="expenses-empty" class="empty-bento j-teal hidden">
+    <span class="frosted-badge"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
+    <p class="empty-bento-title" id="expenses-empty-title">No expenses recorded yet.</p>
+    <p class="empty-bento-sub">Log a meal, coffee, or textbook for this month.</p>
+    <button type="button" class="btn btn-bento-white btn-sm" id="expenses-empty-add-btn">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Add Expense</span>
+    </button>
+  </div>
+
+  <div id="expenses-toolbar" class="filter-toolbar hidden">
+    <input id="personal-search-input" type="search" placeholder="Search note or category..." aria-label="Search expenses" />
+    <select id="personal-category-filter" aria-label="Filter by category">
+      <option value="all">All Categories</option>
+    </select>
+    <select id="personal-sort-select" aria-label="Sort expenses">
+      <option value="date_desc">Newest first</option>
+      <option value="amount_desc">Highest amount</option>
+      <option value="amount_asc">Lowest amount</option>
+    </select>
+  </div>
+
+  <div id="expenses-list" class="form-stack"></div>
 </section>
 
 <!-- Templates -->

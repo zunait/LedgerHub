@@ -1,4 +1,6 @@
 const path = require('node:path');
+const { loadEnvFile } = require('./services/env');
+loadEnvFile();
 const express = require('express');
 const { initDb, getDb } = require('./db/database');
 const { securityHeaders } = require('./middleware/security');
@@ -16,6 +18,7 @@ const recurringRoutes = require('./routes/recurring');
 const notificationRoutes = require('./routes/notifications');
 const demoRoutes = require('./routes/demo');
 const auditRoutes = require('./routes/audit');
+const gmailRoutes = require('./routes/gmail');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -73,6 +76,7 @@ app.use('/api/recurring', recurringRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/demo', demoRoutes);
 app.use('/api/audit', auditRoutes);
+app.use('/api/gmail', gmailRoutes);
 
 app.use((err, req, res, next) => {
   logEvent('error', 'unhandled_error', {
