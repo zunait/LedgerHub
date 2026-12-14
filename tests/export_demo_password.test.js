@@ -9,6 +9,7 @@ process.env.DB_PATH = path.join(tempDir, 'test-finance.db');
 
 const app = require('../server');
 const { getDb, closeDb } = require('../db/database');
+const { DEMO_EMAIL, DEMO_PASSWORD, ensureDemoAccount } = require('../services/demoAccount');
 
 let server;
 let baseUrl;
@@ -105,4 +106,24 @@ test('CSV export neutralizes formula cells, password change updates credentials,
 
   const expAfter = await (await fetch(`${baseUrl}/api/expenses?month=2026-12`, { headers: { Cookie: cookie } })).json();
   assert.equal(expAfter.expenses.length, 0);
+});
+
+test('ensureDemoAccount creates pre-verified presentation demo account idempotently and supports login', async () => {
+  const db = getDb();
+  const first = ensureDemoAccount(db, '2026-12');
+  assert.equal(first.created, true);
+
+  const second = ensureDemoAccount(db, '2026-12');
+  assert.equal(second.created, false);
+  assert.equal(second.userId, first.userId);
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: DEMO_EMAIL, password: DEMO_PASSWORD }),
+  });
+  assert.equal(loginRes.status, 200);
+  const loginBody = await loginRes.json();
+  assert.equal(loginBody.user.email, DEMO_EMAIL);
+  assert.equal(loginBody.user.email_verified, true);
 });

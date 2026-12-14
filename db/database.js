@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { ensureDemoAccount } = require('../services/demoAccount');
 
 const DEFAULT_DB_PATH = path.join(__dirname, '..', 'data', 'finance.db');
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
@@ -146,6 +147,10 @@ function initDb(dbFilePath) {
   db.exec('PRAGMA busy_timeout = 5000;');
 
   runMigrations(db, targetPath);
+
+  if (targetPath !== ':memory:' && !process.env.NODE_TEST_CONTEXT && process.env.NODE_ENV !== 'test') {
+    ensureDemoAccount(db);
+  }
 
   dbInstance = db;
   activeDbPath = targetPath;
