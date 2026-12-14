@@ -921,7 +921,7 @@
       const titleLabelMap = {
         create_expense: 'Confirm Expense',
         create_shared_expense: 'Confirm Group Split',
-        create_loan: 'Confirm Loan / IOU',
+        create_loan: 'Confirm Loan',
         create_group_loan: 'Confirm Group QR Loan',
         contribute_goal: 'Confirm Goal Deposit',
       };

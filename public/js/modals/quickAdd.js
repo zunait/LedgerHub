@@ -260,7 +260,7 @@
     openDialog('Add Expense', wrapper);
   }
 
-  // 3-Mode Quick Add Modal (Expense | IOU | Goal)
+  // 3-Mode Quick Add Modal (Expense | Loan | Goal)
   async function openQuickAddModal(initialMode = 'expense', activeCtx, preselectedGoalId = null) {
     const {
       el,
@@ -315,7 +315,7 @@
       const amtInput = el('input', { id: 'qa-iou-amt', type: 'text', inputmode: 'decimal', placeholder: '350.00', className: 'tabular-nums', required: true });
       const dueInput = el('input', { id: 'qa-iou-due', type: 'date', value: getTodayDate(), required: true });
       const noteInput = el('input', { id: 'qa-iou-note', type: 'text', placeholder: 'Optional note (e.g. Bus fare)' });
-      const saveBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block', textContent: 'Log Friend IOU' });
+      const saveBtn = el('button', { type: 'submit', className: 'btn btn-primary btn-block', textContent: 'Log Friend Loan' });
 
       const form = el(
         'form',
@@ -363,7 +363,7 @@
         } catch (err) {
           setFormError(errorBox, err.message || 'Could not log loan.');
           saveBtn.disabled = false;
-          saveBtn.textContent = 'Log Friend IOU';
+          saveBtn.textContent = 'Log Friend Loan';
         }
       });
 
@@ -566,7 +566,7 @@
 
     [
       { id: 'expense', label: 'Expense' },
-      { id: 'iou', label: 'IOU' },
+      { id: 'iou', label: 'Loan' },
       { id: 'goal', label: 'Goal' },
     ].forEach((m) => {
       segTabs.appendChild(
