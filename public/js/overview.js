@@ -636,6 +636,9 @@
   }
 
   function mount(panel, ctx) {
+    panel.querySelectorAll('.allowance-card').forEach((card) => {
+      if (!card.querySelector('.tile-wave')) card.prepend(waveOverlay('rgba(255, 255, 255, 0.11)'));
+    });
     panel.querySelectorAll('.summary-bento .bento-stat').forEach((card) => {
       if (!card.querySelector('.tile-wave')) card.prepend(waveOverlay('rgba(255, 255, 255, 0.14)'));
     });

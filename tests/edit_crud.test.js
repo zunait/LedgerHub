@@ -48,7 +48,7 @@ test('PATCH /api/expenses/:id and DELETE /api/expenses/budget work with ownershi
   const createRes = await fetch(`${baseUrl}/api/expenses`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: userA.cookie, 'X-CSRF-Token': userA.csrfToken },
-    body: JSON.stringify({ amount_cents: 15000, category: 'Food & Dining', expense_date: '2026-12-09', note: 'Lunch' }),
+    body: JSON.stringify({ amount_cents: 15000, category: 'Food & Drink', expense_date: '2026-12-09', note: 'Lunch' }),
   });
   const { expense } = await createRes.json();
 

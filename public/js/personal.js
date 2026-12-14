@@ -411,17 +411,23 @@
       askBtn.textContent = 'Thinking...';
       try {
         const res = await window.LedgerApi.askInsights({ month: ctx.state.selectedMonth, question });
+        let answerText = String(res.answer || '').trim();
+        if (answerText.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(answerText);
+            answerText = String(parsed.response || parsed.answer || parsed.message || parsed.summary || answerText).trim();
+          } catch {}
+        }
         answerBox.replaceChildren(
-          el('span', { className: 'badge badge-neutral', textContent: res.source === 'huggingface' ? `Hugging Face · ${res.model}` : 'Statistical Advisor' }),
-          el('p', { style: 'margin: 4px 0 0 0; font-size: 13.5px;', textContent: res.answer || '' })
+          el('p', { style: 'margin: 0;', textContent: answerText })
         );
         answerBox.classList.remove('hidden');
       } catch (err) {
-        answerBox.replaceChildren(el('p', { className: 'text-negative', style: 'margin: 0; font-size: 13px;', textContent: err.message || 'Could not get advisor answer.' }));
+        answerBox.replaceChildren(el('p', { className: 'text-negative', style: 'margin: 0; font-size: 13px;', textContent: err.message || 'Could not get insight answer.' }));
         answerBox.classList.remove('hidden');
       } finally {
         askBtn.disabled = false;
-        askBtn.textContent = 'Ask Advisor';
+        askBtn.textContent = 'Ask';
       }
     });
   }

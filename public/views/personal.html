@@ -50,7 +50,7 @@
     <h3 class="section-title">Insights &amp; Charts</h3>
     <div class="pill-row">
       <button type="button" class="pill-btn active" id="tab-charts-btn" aria-pressed="true">Charts &amp; Mix</button>
-      <button type="button" class="pill-btn" id="tab-advisor-btn" aria-pressed="false">AI Advisor &amp; Pace</button>
+      <button type="button" class="pill-btn" id="tab-advisor-btn" aria-pressed="false">AI Insight</button>
     </div>
   </header>
 
@@ -94,24 +94,23 @@
   <div id="advisor-panel" class="analytics-panel-inner hidden">
     <header class="kpi-head">
       <div>
-        <h3 class="section-title">Financial Analytics &amp; AI Insights</h3>
+        <h3 class="section-title">AI Insight</h3>
         <p class="muted" id="advisor-summary" style="margin: 2px 0 0 0; font-size: 0.75rem;"></p>
       </div>
       <div class="row-actions">
         <span class="badge badge-neutral tabular-nums" id="advisor-score-badge">Score --/100</span>
-        <span class="badge badge-neutral" id="advisor-source-badge">Statistical Engine</span>
       </div>
     </header>
 
     <div class="sub-tile-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
-      <div class="sub-tile-stack"><p class="sub-tile-label">Health Score</p><p class="sub-tile-val tabular-nums" id="metric-health">--</p></div>
-      <div class="sub-tile-stack"><p class="sub-tile-label">Projected Month-End</p><p class="sub-tile-val tabular-nums" id="metric-projected">--</p></div>
+      <div class="sub-tile-stack"><p class="sub-tile-label">Expense Score</p><p class="sub-tile-val tabular-nums" id="metric-health">--</p></div>
+      <div class="sub-tile-stack"><p class="sub-tile-label">Regression Forecast</p><p class="sub-tile-val tabular-nums" id="metric-projected">--</p></div>
       <div class="sub-tile-stack"><p class="sub-tile-label">Month-over-Month</p><p class="sub-tile-val tabular-nums" id="metric-mom">--</p></div>
       <div class="sub-tile-stack"><p class="sub-tile-label">Savings Rate</p><p class="sub-tile-val tabular-nums" id="metric-savings">--</p></div>
     </div>
 
     <div id="pace-box" class="chart-box hidden" style="height: 190px;">
-      <canvas id="chart-pace" aria-label="Cumulative spending burn rate versus monthly budget pace"></canvas>
+      <canvas id="chart-pace" aria-label="Cumulative spending burn rate, linear regression forecast, and monthly budget pace"></canvas>
     </div>
 
     <ul id="advisor-tips" style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;"></ul>
@@ -119,12 +118,12 @@
 
     <form id="advisor-form" class="advisor-form" novalidate>
       <div class="advisor-input-wrap">
-        <input id="ai-advisor-question" type="text" placeholder="Ask advisor (e.g. How can I cut spending this month?)" maxlength="300" />
+        <input id="ai-advisor-question" type="text" placeholder="Ask AI Insight (e.g. How can I cut spending?)" maxlength="300" />
       </div>
-      <button type="submit" class="btn btn-primary btn-sm" id="ask-advisor-btn">Ask Advisor</button>
+      <button type="submit" class="btn btn-primary btn-sm" id="ask-advisor-btn">Ask</button>
     </form>
 
-    <div id="advisor-answer" class="sub-tile-stack hidden"></div>
+    <div id="advisor-answer" class="insight-direct-reply hidden"></div>
   </div>
 </section>
 

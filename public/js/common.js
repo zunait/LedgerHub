@@ -65,13 +65,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const nameEl = document.getElementById('user-name-text');
     const subEl = document.getElementById('user-sub-text');
     if (!ctx.user) {
-      if (avatar) avatar.textContent = 'L';
+      window.LedgerUtils.renderAvatar(avatar, null, 'L');
       if (nameEl) nameEl.textContent = 'LedgerHub';
       if (subEl) subEl.textContent = 'Student Finance';
       return;
     }
     const name = (ctx.user.name || 'Student').trim();
-    if (avatar) avatar.textContent = name.charAt(0).toUpperCase() || 'S';
+    window.LedgerUtils.renderAvatar(avatar, ctx.user, 'S');
     if (nameEl) nameEl.textContent = name;
     if (subEl) subEl.textContent = `${formatHeaderMonth(ctx.state.selectedMonth)} · Student Finance`;
   }
@@ -110,6 +110,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       userBar.classList.add('hidden');
       ctx.activeView = 'overview';
       ctx.state.selectedGroupId = null;
+      ctx.state.groupsViewMode = 'list';
       ctx.state.selectedMonth = getCurrentMonth();
       syncHeaderSub();
     }
@@ -160,6 +161,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  function parseHashRoute() {
+    const hashStr = String(window.location.hash || '');
+    const [rawPart, queryPart = ''] = hashStr.split('?');
+    const rawView = rawPart.replace(/^#\/?/, '').trim().toLowerCase();
+    const view = VIEWS.includes(rawView) ? rawView : 'overview';
+    const params = new URLSearchParams(queryPart);
+    const rawGid = Number(params.get('group'));
+    const groupId = Number.isInteger(rawGid) && rawGid > 0 ? rawGid : null;
+    return { view, groupId };
+  }
+
+  function applyRouteFromHash() {
+    const { view, groupId } = parseHashRoute();
+    if (view === 'groups' && groupId) {
+      ctx.state.selectedGroupId = groupId;
+      ctx.state.groupsViewMode = 'detail';
+    } else if (view === 'groups' && !groupId) {
+      ctx.state.groupsViewMode = 'list';
+    }
+    return view;
+  }
+
+  function syncUrlHash({ replace = true } = {}) {
+    const target = ctx.activeView || 'overview';
+    const hash =
+      target === 'groups' && ctx.state.groupsViewMode === 'detail' && ctx.state.selectedGroupId
+        ? `#groups?group=${encodeURIComponent(ctx.state.selectedGroupId)}`
+        : `#${target}`;
+    if (window.location.hash !== hash) {
+      if (replace && window.history?.replaceState) window.history.replaceState(null, '', hash);
+      else if (window.history?.pushState) window.history.pushState(null, '', hash);
+      else window.location.hash = hash;
+    }
+  }
+
   async function navigate(viewName, { focus = false, fromHashChange = false, replaceHistory = false } = {}) {
     if (!ctx.user) return;
     if (typeof setFabOpen === 'function') setFabOpen(false);
@@ -170,12 +206,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateNavHighlight(target);
 
     if (!fromHashChange) {
-      const hash = `#${target}`;
-      if (window.location.hash !== hash) {
-        if (replaceHistory && window.history?.replaceState) window.history.replaceState(null, '', hash);
-        else if (window.history?.pushState) window.history.pushState(null, '', hash);
-        else window.location.hash = hash;
-      }
+      syncUrlHash({ replace: replaceHistory });
     }
 
     try {
@@ -256,8 +287,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     state: {
       selectedMonth: getCurrentMonth(),
       selectedGroupId: null,
+      groupsViewMode: 'list',
     },
     navigate,
+    syncUrlHash,
     refreshAll,
     logout,
     syncHeaderSub,
@@ -344,7 +377,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             className: 'chip-btn main',
             textContent: 'Review & Approve',
             onClick: async () => {
-              if (n.groupId) ctx.state.selectedGroupId = n.groupId;
+              if (n.groupId) {
+                ctx.state.selectedGroupId = n.groupId;
+                ctx.state.groupsViewMode = 'detail';
+              }
               closeDialog();
               await ctx.navigate('groups');
               await window.LedgerViews.groups?.openLoanToken?.(n.qrToken, ctx);
@@ -541,9 +577,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   window.addEventListener('hashchange', () => {
     if (!ctx.user) return;
-    const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
-    if (VIEWS.includes(raw) && raw !== ctx.activeView) {
-      navigate(raw, { fromHashChange: true, focus: true });
+    const { view, groupId } = parseHashRoute();
+    if (view === 'groups') {
+      const nextMode = groupId ? 'detail' : 'list';
+      const changed = ctx.state.selectedGroupId !== groupId || ctx.state.groupsViewMode !== nextMode;
+      if (groupId) ctx.state.selectedGroupId = groupId;
+      ctx.state.groupsViewMode = nextMode;
+      if (ctx.activeView !== 'groups' || changed) {
+        navigate('groups', { fromHashChange: true, focus: true });
+      }
+      return;
+    }
+    if (view !== ctx.activeView) {
+      navigate(view, { fromHashChange: true, focus: true });
     }
   });
 
@@ -624,8 +670,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       loginForm.reset();
       renderAuthShell(user);
-      const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
-      await navigate(VIEWS.includes(rawHash) ? rawHash : 'overview', { focus: true, replaceHistory: true });
+      const startView = applyRouteFromHash();
+      await navigate(startView, { focus: true, replaceHistory: true });
       await checkPendingQrLoanToken();
     } catch (err) {
       setFormError(authError, err?.message || 'Unable to log in.');
@@ -842,8 +888,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (user) {
           renderAuthShell(user);
-          const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
-          await navigate(VIEWS.includes(rawHash) ? rawHash : 'overview', { focus: false, replaceHistory: true });
+          const startView = applyRouteFromHash();
+          await navigate(startView, { focus: false, replaceHistory: true });
           if (gmailStatusParam === 'connected') {
             announce('Gmail connected! You can now sync emails.', 'success');
           } else if (gmailErrorParam) {

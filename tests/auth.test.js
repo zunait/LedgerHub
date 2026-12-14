@@ -166,3 +166,60 @@ test('auth register, me, login, logout, and expired session lifecycle', async ()
   });
   assert.equal(expiredMe.status, 401);
 });
+
+test('PATCH /api/auth/profile updates display name and validates avatar image safely', async () => {
+  const reg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Old Name',
+      email: 'profile-test@example.com',
+      password: 'password123',
+    }),
+  });
+  assert.equal(reg.status, 201);
+  const cookie = extractSessionCookie(reg);
+  const { csrfToken } = await reg.json();
+
+  // Reject unsafe SVG data URI
+  const badAvatar = await fetch(`${baseUrl}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ name: 'New Name', avatar_url: 'data:image/svg+xml;base64,PHN2Zz4=' }),
+  });
+  assert.equal(badAvatar.status, 400);
+
+  // Reject blank name
+  const emptyName = await fetch(`${baseUrl}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ name: '   ' }),
+  });
+  assert.equal(emptyName.status, 400);
+
+  // Valid raster PNG data URI + updated name persists on /me
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const okUpd = await fetch(`${baseUrl}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ name: 'Zunait Ratul', avatar_url: tinyPng }),
+  });
+  assert.equal(okUpd.status, 200);
+  const okBody = await okUpd.json();
+  assert.equal(okBody.user.name, 'Zunait Ratul');
+  assert.equal(okBody.user.avatar_url, tinyPng);
+
+  const meRes = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: cookie } });
+  const meBody = await meRes.json();
+  assert.equal(meBody.user.name, 'Zunait Ratul');
+  assert.equal(meBody.user.avatar_url, tinyPng);
+
+  // Remove photo cleanly
+  const rmRes = await fetch(`${baseUrl}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ avatar_url: null }),
+  });
+  assert.equal(rmRes.status, 200);
+  assert.equal((await rmRes.json()).user.avatar_url, null);
+});

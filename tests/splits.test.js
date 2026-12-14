@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calculateEqualSplits, validateCustomSplits } = require('./splits');
+const { calculateEqualSplits, validateCustomSplits } = require('../services/splits');
 
 test('calculateEqualSplits divides evenly when totalCents is divisible by count', () => {
   const splits = calculateEqualSplits(1200, [10, 20, 30]);

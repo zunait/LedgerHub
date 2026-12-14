@@ -46,7 +46,7 @@ function loadActiveSession(req) {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.currency, u.timezone, u.email_verified_at, u.is_admin,
+      `SELECT u.id, u.name, u.email, u.currency, u.timezone, u.email_verified_at, u.is_admin, u.avatar_url,
               s.expires_at, s.csrf_token, s.last_seen_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
@@ -85,6 +85,7 @@ function loadActiveSession(req) {
       email_verified: Boolean(row.email_verified_at),
       email_verified_at: row.email_verified_at || null,
       is_admin: isAdminUser(row),
+      avatar_url: row.avatar_url || null,
     },
   };
 }

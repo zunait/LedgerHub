@@ -53,7 +53,9 @@ router.get('/', async (req, res) => {
     reportingCurrency: currencyCode,
     timezone: userRow?.timezone || req.user.timezone,
   });
-  const advice = await generateFinancialAdvice(analytics, currencyCode, currencySymbol);
+  const displayCode = currencyCode === 'USD' ? 'BDT' : currencyCode;
+  const displaySymbol = CURRENCY_SYMBOLS[displayCode] || '৳';
+  const advice = await generateFinancialAdvice(analytics, displayCode, displaySymbol);
 
   return res.json({
     month,
@@ -87,7 +89,9 @@ router.post('/ask', aiAskLimiter, async (req, res) => {
     reportingCurrency: currencyCode,
     timezone: userRow?.timezone || req.user.timezone,
   });
-  const reply = await answerFinancialQuestion(analytics, question, currencyCode, currencySymbol);
+  const displayCode = currencyCode === 'USD' ? 'BDT' : currencyCode;
+  const displaySymbol = CURRENCY_SYMBOLS[displayCode] || '৳';
+  const reply = await answerFinancialQuestion(analytics, question, displayCode, displaySymbol);
 
   return res.json({ month, ...reply });
 });

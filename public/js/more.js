@@ -7,6 +7,7 @@
     setTimeZone,
     getTimeZone,
     populateMonthSelect,
+    renderAvatar,
     openDialog,
     closeDialog,
     confirmDialog,
@@ -27,6 +28,161 @@
 
   let latestSessions = [];
   let latestAuditLogs = [];
+
+  function resizeImageToAvatarDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx2d = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = Math.max(0, Math.floor((img.width - minSide) / 2));
+          const sy = Math.max(0, Math.floor((img.height - minSide) / 2));
+          ctx2d.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.84));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function openProfileEditModal(ctx) {
+    const user = ctx.user || {};
+    let draftAvatar = user.avatar_url || null;
+
+    const errorBox = el('div', { className: 'alert alert-error hidden', role: 'alert' });
+    const avatarPreview = el('div', { className: 'avatar-ring profile-modal-avatar' });
+    const fileInput = el('input', {
+      id: 'profile-photo-input',
+      type: 'file',
+      accept: 'image/png,image/jpeg,image/webp,image/gif',
+      className: 'hidden',
+    });
+    const chooseBtn = el('button', {
+      type: 'button',
+      id: 'profile-choose-photo-btn',
+      className: 'btn btn-secondary btn-sm',
+      textContent: 'Choose Photo',
+      onClick: () => fileInput.click(),
+    });
+    const removeBtn = el('button', {
+      type: 'button',
+      id: 'profile-remove-photo-btn',
+      className: 'btn btn-danger-ghost btn-sm',
+      textContent: 'Remove Photo',
+    });
+    const nameInput = el('input', {
+      id: 'profile-name-input',
+      type: 'text',
+      value: user.name || '',
+      maxLength: 80,
+      required: true,
+      placeholder: 'Your display name',
+    });
+    const saveBtn = el('button', {
+      type: 'submit',
+      id: 'profile-save-btn',
+      className: 'btn btn-primary',
+      textContent: 'Save Changes',
+    });
+    const cancelBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-secondary',
+      textContent: 'Cancel',
+      onClick: () => closeDialog(),
+    });
+
+    const syncPreview = () => {
+      renderAvatar(avatarPreview, { name: nameInput.value || user.name, avatar_url: draftAvatar }, 'S');
+      removeBtn.classList.toggle('hidden', !draftAvatar);
+    };
+    syncPreview();
+
+    nameInput.addEventListener('input', () => {
+      if (!draftAvatar) syncPreview();
+    });
+
+    fileInput.addEventListener('change', async () => {
+      setFormError(errorBox, '');
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        setFormError(errorBox, 'Please choose an image smaller than 10 MB.');
+        return;
+      }
+      chooseBtn.disabled = true;
+      chooseBtn.textContent = 'Processing...';
+      try {
+        draftAvatar = await resizeImageToAvatarDataUrl(file);
+        syncPreview();
+      } catch (err) {
+        setFormError(errorBox, err?.message || 'Could not process selected photo.');
+      } finally {
+        chooseBtn.disabled = false;
+        chooseBtn.textContent = 'Choose Photo';
+      }
+    });
+
+    removeBtn.addEventListener('click', () => {
+      draftAvatar = null;
+      fileInput.value = '';
+      syncPreview();
+    });
+
+    const form = el(
+      'form',
+      { className: 'form-stack', noValidate: true },
+      errorBox,
+      el(
+        'div',
+        { className: 'row-actions', style: 'gap: 14px; align-items: center;' },
+        avatarPreview,
+        el('div', { className: 'row-actions', style: 'gap: 8px;' }, fileInput, chooseBtn, removeBtn)
+      ),
+      el('div', { className: 'field' }, el('label', { htmlFor: 'profile-name-input', textContent: 'Display Name' }), nameInput),
+      el('div', { className: 'modal-actions', style: 'justify-content: space-between;' }, cancelBtn, saveBtn)
+    );
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setFormError(errorBox, '');
+      const nextName = nameInput.value.trim();
+      if (!nextName) {
+        setFormError(errorBox, 'Name cannot be empty.');
+        nameInput.focus();
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+      try {
+        const res = await window.LedgerApi.updateProfile({
+          name: nextName,
+          avatar_url: draftAvatar,
+        });
+        if (res?.user) {
+          ctx.user = res.user;
+          ctx.syncHeaderSub?.();
+        }
+        closeDialog();
+        announce('Profile updated!', 'success');
+        await loadMorePage(ctx);
+      } catch (err) {
+        setFormError(errorBox, err?.message || 'Could not update profile.');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+      }
+    });
+
+    openDialog('Edit Profile', form);
+  }
 
   function openChangePasswordModal() {
     const form = cloneTemplate('change-pw-tpl');
@@ -151,7 +307,7 @@
     const user = ctx.user || {};
 
     // Populate Account Card
-    document.getElementById('more-avatar').textContent = (user.name || 'S').trim().charAt(0).toUpperCase() || 'S';
+    renderAvatar(document.getElementById('more-avatar'), user, 'S');
     document.getElementById('more-name').textContent = user.name || 'Student';
     const verifiedBadge = document.getElementById('more-verified-badge');
     verifiedBadge.className = `badge ${user.email_verified ? 'badge-confirmed' : 'badge-neutral'}`;
@@ -319,6 +475,8 @@
 
   function mount(panel, ctx) {
     panel.querySelector('#logout-btn').addEventListener('click', () => ctx.logout());
+    panel.querySelector('#more-edit-profile-btn')?.addEventListener('click', () => openProfileEditModal(ctx));
+    panel.querySelector('#more-avatar')?.addEventListener('click', () => openProfileEditModal(ctx));
     panel.querySelector('#more-pw-btn').addEventListener('click', openChangePasswordModal);
     panel.querySelector('#more-security-btn').addEventListener('click', () => openSecurityModal(ctx));
 

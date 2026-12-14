@@ -12,6 +12,73 @@ function getDaysInMonth(monthStr) {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
+/**
+ * Ordinary Least Squares (OLS) linear regression on cumulative daily spend (day -> cumulative_cents).
+ * Forecasts month-end spend from actual daily burn velocity rather than a flat single-number mean.
+ */
+function computeLinearRegressionForecast(cumulativeSeries, daysInMonth, totalSpentCents, avgDailyCents) {
+  const n = Array.isArray(cumulativeSeries) ? cumulativeSeries.length : 0;
+  if (n < 2) {
+    const slope = Math.max(0, Number(avgDailyCents) || 0);
+    return {
+      slopeCentsPerDay: slope,
+      interceptCents: 0,
+      predictedEndCents: Math.max(totalSpentCents, Math.round(slope * daysInMonth)),
+      r2: n === 1 ? 1 : 0,
+      trendDirection: 'steady',
+      points: n,
+    };
+  }
+
+  let sumX = 0;
+  let sumY = 0;
+  let sumXX = 0;
+  let sumXY = 0;
+  for (const pt of cumulativeSeries) {
+    const x = pt.day;
+    const y = pt.cumulative_cents;
+    sumX += x;
+    sumY += y;
+    sumXX += x * x;
+    sumXY += x * y;
+  }
+
+  const denom = n * sumXX - sumX * sumX;
+  const rawSlope = denom !== 0 ? (n * sumXY - sumX * sumY) / denom : avgDailyCents;
+  const slope = Math.max(0, rawSlope);
+  const meanX = sumX / n;
+  const meanY = sumY / n;
+  const intercept = meanY - slope * meanX;
+
+  let ssTot = 0;
+  let ssRes = 0;
+  for (const pt of cumulativeSeries) {
+    const fitted = Math.max(0, Math.round(slope * pt.day + intercept));
+    pt.regression_cents = fitted;
+    ssTot += (pt.cumulative_cents - meanY) ** 2;
+    ssRes += (pt.cumulative_cents - fitted) ** 2;
+  }
+
+  const r2 = ssTot > 0 ? Math.max(0, Math.min(1, Number((1 - ssRes / ssTot).toFixed(2)))) : 1;
+  const predictedEndCents = Math.max(totalSpentCents, Math.round(slope * daysInMonth + intercept));
+  const slopeCentsPerDay = Math.round(slope);
+
+  let trendDirection = 'steady';
+  if (avgDailyCents > 0) {
+    if (slopeCentsPerDay > avgDailyCents * 1.15) trendDirection = 'accelerating';
+    else if (slopeCentsPerDay < avgDailyCents * 0.85) trendDirection = 'slowing';
+  }
+
+  return {
+    slopeCentsPerDay,
+    interceptCents: Math.round(intercept),
+    predictedEndCents,
+    r2,
+    trendDirection,
+    points: n,
+  };
+}
+
 function computeFinancialAnalytics(db, userId, month, options = {}) {
   const userRow = db
     .prepare('SELECT currency, timezone FROM users WHERE id = ?')
@@ -141,7 +208,13 @@ function computeFinancialAnalytics(db, userId, month, options = {}) {
   );
 
   const avgDailyCents = Math.round(totalSpentCents / elapsedDays);
-  const projectedSpendCents = Math.round(avgDailyCents * daysInMonth);
+  const regression = computeLinearRegressionForecast(
+    cumulativeSeries,
+    daysInMonth,
+    totalSpentCents,
+    avgDailyCents
+  );
+  const projectedSpendCents = regression.predictedEndCents;
   const projectedDeltaCents = limitCents !== null ? projectedSpendCents - limitCents : null;
 
   const momChangePct =
@@ -276,10 +349,14 @@ function computeFinancialAnalytics(db, userId, month, options = {}) {
     pendingLentCents,
     healthScore,
     healthGrade,
+    expenseScore: healthScore,
+    expenseGrade: healthGrade,
+    regression,
   };
 }
 
 module.exports = {
   computeFinancialAnalytics,
+  computeLinearRegressionForecast,
   shiftMonth,
 };

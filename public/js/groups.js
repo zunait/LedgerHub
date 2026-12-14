@@ -765,6 +765,7 @@
     }
 
     const inDetail = ctx.state.groupsViewMode === 'detail' && hasValidGroup;
+    ctx.syncUrlHash?.({ replace: true });
     listSec.classList.toggle('hidden', inDetail);
     detailSec.classList.toggle('hidden', !inDetail);
 
@@ -793,6 +794,7 @@
             card.addEventListener('click', () => {
               ctx.state.selectedGroupId = g.id;
               ctx.state.groupsViewMode = 'detail';
+              ctx.syncUrlHash?.({ replace: false });
               ctx.refreshAll();
             });
             return card;
@@ -970,6 +972,7 @@
     panel.querySelector('#empty-join-group-btn')?.addEventListener('click', () => openJoinGroupModal(ctx));
     panel.querySelector('#groups-back-btn').addEventListener('click', () => {
       ctx.state.groupsViewMode = 'list';
+      ctx.syncUrlHash?.({ replace: false });
       ctx.refreshAll();
     });
     panel.querySelector('#group-members-btn').addEventListener('click', () => openMembersSettingsModal(ctx));

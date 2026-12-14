@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { simplifyDebts } = require('./simplifyDebts');
+const { simplifyDebts } = require('../services/simplifyDebts');
 
 test('simplifyDebts settles a 3-person cycle into minimal transfers', () => {
   // A owes B 1000, B owes C 1000, C owes A 500 -> net: A=-500, B=0, C=+500

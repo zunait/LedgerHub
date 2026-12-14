@@ -56,6 +56,8 @@ test('migrations, security headers, request IDs, and health probes work', async 
       '004_group_qr_loans.sql',
       '005_google_gmail_sync.sql',
       '006_signup_otp_verifications.sql',
+      '007_user_profile_avatar.sql',
+      '008_food_and_drink_category.sql',
     ]
   );
 
@@ -70,7 +72,7 @@ test('migrations, security headers, request IDs, and health probes work', async 
   assert.equal(ready.status, 200);
   const readyJson = await ready.json();
   assert.equal(readyJson.status, 'ready');
-  assert.equal(readyJson.latestMigration, '006_signup_otp_verifications.sql');
+  assert.equal(readyJson.latestMigration, '008_food_and_drink_category.sql');
 });
 
 test('CSRF enforcement rejects missing or mismatched X-CSRF-Token on mutations', async () => {
@@ -117,7 +119,7 @@ test('Idempotency-Key replays identical result and rejects conflicting payload',
     },
     body: JSON.stringify({
       amount_cents: 1200,
-      category: 'Food & Dining',
+      category: 'Food & Drink',
       expense_date: '2026-12-10',
       note: 'Lunch',
     }),
@@ -135,7 +137,7 @@ test('Idempotency-Key replays identical result and rejects conflicting payload',
     },
     body: JSON.stringify({
       amount_cents: 1200,
-      category: 'Food & Dining',
+      category: 'Food & Drink',
       expense_date: '2026-12-10',
       note: 'Lunch',
     }),
@@ -155,7 +157,7 @@ test('Idempotency-Key replays identical result and rejects conflicting payload',
     },
     body: JSON.stringify({
       amount_cents: 9999,
-      category: 'Food & Dining',
+      category: 'Food & Drink',
       expense_date: '2026-12-10',
       note: 'Different amount',
     }),

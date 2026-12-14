@@ -90,15 +90,17 @@
     document.getElementById('tab-advisor-btn').classList.toggle('hidden', !a);
     if (!a) return;
 
-    const scoreTone = a.healthScore >= 85 ? 'badge-confirmed' : a.healthScore >= 65 ? 'badge-neutral' : a.healthScore >= 45 ? 'badge-pending' : 'badge-rejected';
+    const score = a.expenseScore ?? a.healthScore;
+    const grade = a.expenseGrade ?? a.healthGrade;
+    const scoreTone = score >= 85 ? 'badge-confirmed' : score >= 65 ? 'badge-neutral' : score >= 45 ? 'badge-pending' : 'badge-rejected';
     document.getElementById('advisor-summary').textContent = advice.summary || '';
     const scoreBadge = document.getElementById('advisor-score-badge');
     scoreBadge.className = `badge ${scoreTone} tabular-nums`;
-    scoreBadge.textContent = `Score ${a.healthScore}/100`;
-    document.getElementById('advisor-source-badge').textContent = advice.source === 'huggingface' ? `Hugging Face AI · ${advice.model}` : 'Statistical Engine';
+    scoreBadge.textContent = `Expense ${score}/100`;
 
-    document.getElementById('metric-health').textContent = `${a.healthScore}/100 · ${a.healthGrade}`;
-    document.getElementById('metric-projected').textContent = formatCents(a.projectedSpendCents);
+    document.getElementById('metric-health').textContent = `${score}/100 · ${grade}`;
+    const regForecast = a.regression?.predictedEndCents ?? a.projectedSpendCents;
+    document.getElementById('metric-projected').textContent = formatCents(regForecast);
     document.getElementById('metric-mom').textContent = a.momChangePct === null ? 'No prior month' : `${a.momChangePct > 0 ? '+' : ''}${a.momChangePct}% vs ${a.prevMonth}`;
     document.getElementById('metric-savings').textContent = `${a.savingsRatePct}%`;
 
@@ -130,6 +132,18 @@
         borderWidth: 2.5,
         pointRadius: 2,
       }];
+      if (cumulative.some((p) => typeof p.regression_cents === 'number')) {
+        datasets.push({
+          label: 'Regression Trend',
+          data: cumulative.map((p) => (p.regression_cents ?? p.cumulative_cents) / 100),
+          borderColor: '#0D9488',
+          borderDash: [4, 4],
+          fill: false,
+          tension: 0,
+          borderWidth: 2,
+          pointRadius: 0,
+        });
+      }
       if (cumulative.some((p) => p.pace_cents !== null)) {
         datasets.push({
           label: 'Ideal Budget Pace',

@@ -28,10 +28,10 @@ A responsive web application for students that combines **personal expense & mon
 │   └── loans.js           # Informal loans & due dates (scaffold)
 ├── services/
 │   ├── password.js        # scrypt password hashing & timing-safe verification
-│   ├── simplifyDebts.js   # Server-side minimum-payments solver
-│   └── simplifyDebts.test.js
+│   └── simplifyDebts.js   # Server-side minimum-payments solver
 ├── tests/
-│   └── auth.test.js       # End-to-end authentication tests
+│   ├── auth.test.js       # End-to-end authentication tests
+│   └── simplifyDebts.test.js
 └── public/                # Static frontend (HTML, CSS, Vanilla JS)
 ```
 

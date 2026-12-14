@@ -54,6 +54,7 @@ function formatUserRow(row) {
     email_verified: Boolean(row.email_verified_at),
     email_verified_at: row.email_verified_at || null,
     is_admin: isAdminUser(row),
+    avatar_url: row.avatar_url || null,
   };
 }
 
@@ -227,7 +228,7 @@ router.post('/register', registerLimiter, (req, res) => {
 
     const row = db
       .prepare(
-        'SELECT id, name, email, currency, timezone, email_verified_at, is_admin FROM users WHERE id = ?'
+        'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, avatar_url FROM users WHERE id = ?'
       )
       .get(Number(result.lastInsertRowid));
     return formatUserRow(row);
@@ -257,7 +258,7 @@ router.post('/login', loginLimiter, (req, res) => {
   const db = getDb();
   const userRow = db
     .prepare(
-      'SELECT id, name, email, password_hash, currency, timezone, email_verified_at, is_admin FROM users WHERE email = ?'
+      'SELECT id, name, email, password_hash, currency, timezone, email_verified_at, is_admin, avatar_url FROM users WHERE email = ?'
     )
     .get(email);
 
@@ -291,6 +292,57 @@ router.post('/logout', (req, res, next) => {
 
 router.get('/me', requireAuth, (req, res) => {
   return res.json({ user: req.user, csrfToken: req.csrfToken });
+});
+
+router.patch('/profile', requireAuth, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  let nextName = req.user.name;
+  if (body.name !== undefined) {
+    if (typeof body.name !== 'string' || !body.name.trim()) {
+      return res.status(400).json({ error: 'Name is required' });
+    }
+    const clean = body.name.trim();
+    if (clean.length > 80) {
+      return res.status(400).json({ error: 'Name must be 80 characters or fewer' });
+    }
+    nextName = clean;
+  }
+
+  let nextAvatar = req.user.avatar_url || null;
+  if (body.avatar_url !== undefined) {
+    if (body.avatar_url === null || body.avatar_url === '') {
+      nextAvatar = null;
+    } else if (typeof body.avatar_url === 'string') {
+      const trimmed = body.avatar_url.trim();
+      if (trimmed.length > 450_000) {
+        return res.status(400).json({ error: 'Profile image is too large (max ~320 KB after resize)' });
+      }
+      if (!/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+        return res.status(400).json({ error: 'Profile picture must be a valid PNG, JPG, WEBP, or GIF image' });
+      }
+      nextAvatar = trimmed;
+    } else {
+      return res.status(400).json({ error: 'Invalid avatar_url value' });
+    }
+  }
+
+  const db = getDb();
+  db.prepare('UPDATE users SET name = ?, avatar_url = ? WHERE id = ?').run(nextName, nextAvatar, req.user.id);
+  const updated = db
+    .prepare('SELECT id, name, email, currency, timezone, email_verified_at, is_admin, avatar_url FROM users WHERE id = ?')
+    .get(req.user.id);
+
+  recordAuditLog(db, {
+    actorUserId: req.user.id,
+    entityType: 'user',
+    entityId: req.user.id,
+    action: 'update_profile',
+    before: { name: req.user.name, hasAvatar: Boolean(req.user.avatar_url) },
+    after: { name: nextName, hasAvatar: Boolean(nextAvatar) },
+    req,
+  });
+
+  return res.json({ user: formatUserRow(updated) });
 });
 
 router.patch('/currency', requireAuth, (req, res) => {
@@ -706,7 +758,7 @@ router.get('/google/callback', async (req, res) => {
     let userRow = googleSub
       ? db
           .prepare(
-            'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub FROM users WHERE google_sub = ?'
+            'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub, avatar_url FROM users WHERE google_sub = ?'
           )
           .get(googleSub)
       : null;
@@ -714,7 +766,7 @@ router.get('/google/callback', async (req, res) => {
     if (!userRow) {
       const byEmail = db
         .prepare(
-          'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub FROM users WHERE email = ?'
+          'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub, avatar_url FROM users WHERE email = ?'
         )
         .get(email);
 
@@ -732,7 +784,7 @@ router.get('/google/callback', async (req, res) => {
         });
         userRow = db
           .prepare(
-            'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub FROM users WHERE id = ?'
+            'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub, avatar_url FROM users WHERE id = ?'
           )
           .get(byEmail.id);
       } else {
@@ -758,7 +810,7 @@ router.get('/google/callback', async (req, res) => {
         });
         userRow = db
           .prepare(
-            'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub FROM users WHERE id = ?'
+            'SELECT id, name, email, currency, timezone, email_verified_at, is_admin, google_sub, avatar_url FROM users WHERE id = ?'
           )
           .get(createdId);
       }

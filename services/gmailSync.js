@@ -28,7 +28,7 @@ function resetModelCooldowns() {
 }
 
 const ALLOWED_CATEGORIES = [
-  'Food & Dining',
+  'Food & Drink',
   'Coffee & Snacks',
   'Groceries',
   'Transport',
@@ -130,7 +130,8 @@ function normalizeCategory(rawCat) {
   const clean = rawCat.trim().toLowerCase();
   const exact = ALLOWED_CATEGORIES.find((c) => c.toLowerCase() === clean);
   if (exact) return exact;
-  if (/food|meal|dinner|lunch|restaurant|pathao food|foodpanda/.test(clean)) return 'Food & Dining';
+  if (clean === 'food & dining') return 'Food & Drink';
+  if (/food|meal|dinner|lunch|restaurant|pathao food|foodpanda|drink|beverage|juice|soda|cola|mojo|pepsi|coke/.test(clean)) return 'Food & Drink';
   if (/coffee|cafe|snack|tea/.test(clean)) return 'Coffee & Snacks';
   if (/grocer|mart|supermarket|chaldal|shwapno/.test(clean)) return 'Groceries';
   if (/uber|pathao|bus|train|flight|ride|transport|fuel/.test(clean)) return 'Transport';

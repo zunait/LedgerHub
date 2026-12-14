@@ -260,6 +260,95 @@ test('Voice context & normalization handle custom group splits, missing fields, 
   assert.equal(parsed.parsed.category, 'Groceries');
 });
 
+test('Voice normalization supports multi-category expenses, set_budget, update, repay, and delete actions', async () => {
+  const user = await registerAndCookie('voice-crud@example.com', 'CRUD Tester');
+
+  const exp1 = await fetch(`${baseUrl}/api/expenses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: user.cookie, 'X-CSRF-Token': user.csrfToken },
+    body: JSON.stringify({ amount_cents: 5000, category: 'Transport', expense_date: '2026-12-14', note: 'Rickshaw' }),
+  }).then((r) => r.json());
+  const loan1 = await fetch(`${baseUrl}/api/loans`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: user.cookie, 'X-CSRF-Token': user.csrfToken },
+    body: JSON.stringify({ direction: 'lent', counterparty_name: 'Rafiq', amount_cents: 40000, due_date: '2026-12-20' }),
+  }).then((r) => r.json());
+  const goal1 = await fetch(`${baseUrl}/api/goals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: user.cookie, 'X-CSRF-Token': user.csrfToken },
+    body: JSON.stringify({ title: 'Phone', target_cents: 2500000 }),
+  }).then((r) => r.json());
+
+  const ctxRes = await fetch(`${baseUrl}/api/voice/context`, { headers: { Cookie: user.cookie } });
+  assert.equal(ctxRes.status, 200);
+  const ctx = await ctxRes.json();
+  assert.equal(ctx.recentExpenses.length, 1);
+  assert.equal(ctx.activeLoans.length, 1);
+  assert.equal(ctx.goals.length, 1);
+
+  const multi = normalizeParsedAction(
+    {
+      action: 'batch',
+      actions: [
+        { action: 'create_expense', amount: 50, category: 'Transport', note: 'Rickshaw fare' },
+        { action: 'create_expense', amount: 150, category: 'Food & Drink', note: 'Kacchi' },
+        { action: 'create_expense', amount: 70, category: 'Coffee & Snacks', note: 'Coca-Cola' },
+        { action: 'create_loan', direction: 'lent', counterparty_name: 'Rifat', amount: 500, due_date: '' },
+      ],
+    },
+    ctx
+  );
+  assert.equal(multi.action, 'batch');
+  assert.equal(multi.actions.length, 4);
+  assert.equal(multi.actions[0].category, 'Transport');
+  assert.equal(multi.actions[1].category, 'Food & Drink');
+  assert.equal(multi.actions[2].amount_cents, 7000);
+  assert.equal(multi.actions[3].action, 'create_loan');
+  assert.equal(multi.actions[3].counterparty_name, 'Rifat');
+  assert.equal(multi.actions[3].amount_cents, 50000);
+  assert.ok(multi.actions[3].missingFields.includes('due_date'));
+
+  const newGrp = normalizeParsedAction({ action: 'create_group', name: 'Cox Trip' }, ctx);
+  assert.equal(newGrp.action, 'create_group');
+  assert.equal(newGrp.name, 'Cox Trip');
+
+  const budgetNorm = normalizeParsedAction({ action: 'set_budget', limit_amount: 12000 }, ctx);
+  assert.equal(budgetNorm.action, 'set_budget');
+  assert.equal(budgetNorm.limit_cents, 1200000);
+
+  const updExp = normalizeParsedAction({ action: 'update_expense', search_note: 'rickshaw', amount: 80 }, ctx);
+  assert.equal(updExp.action, 'update_expense');
+  assert.equal(updExp.expense_id, exp1.expense.id);
+  assert.equal(updExp.amount_cents, 8000);
+
+  const delExp = normalizeParsedAction({ action: 'delete_expense', search_note: 'rickshaw' }, ctx);
+  assert.equal(delExp.action, 'delete_expense');
+  assert.equal(delExp.expense_id, exp1.expense.id);
+
+  const repayLoan = normalizeParsedAction({ action: 'repay_loan', counterparty_name: 'Rafiq', repay_amount: 150 }, ctx);
+  assert.equal(repayLoan.action, 'repay_loan');
+  assert.equal(repayLoan.loan_id, loan1.loan.id);
+  assert.equal(repayLoan.amount_cents, 15000);
+
+  const updLoan = normalizeParsedAction({ action: 'update_loan', counterparty_name: 'Rafiq', amount: 500 }, ctx);
+  assert.equal(updLoan.action, 'update_loan');
+  assert.equal(updLoan.loan_id, loan1.loan.id);
+  assert.equal(updLoan.amount_cents, 50000);
+
+  const delLoan = normalizeParsedAction({ action: 'delete_loan', counterparty_name: 'Rafiq' }, ctx);
+  assert.equal(delLoan.action, 'delete_loan');
+  assert.equal(delLoan.loan_id, loan1.loan.id);
+
+  const updGoal = normalizeParsedAction({ action: 'update_goal', goal_title: 'Phone', target_amount: 30000 }, ctx);
+  assert.equal(updGoal.action, 'update_goal');
+  assert.equal(updGoal.goal_id, goal1.goal.id);
+  assert.equal(updGoal.target_cents, 3000000);
+
+  const delGoal = normalizeParsedAction({ action: 'delete_goal', goal_title: 'Phone' }, ctx);
+  assert.equal(delGoal.action, 'delete_goal');
+  assert.equal(delGoal.goal_id, goal1.goal.id);
+});
+
 test('RFC 6455 attachVoiceRelay rejects unauthenticated upgrade and relays audio + transcript', async () => {
   const { cookie } = await registerAndCookie('ws-relay@example.com', 'WS User');
   process.env.GEMINI_API_KEY = 'fake-ws-key';

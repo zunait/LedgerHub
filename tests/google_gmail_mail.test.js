@@ -243,7 +243,7 @@ test('Gemini Decision 1 prefilter + 3.5 Flash-Lite -> 3.1 Flash-Lite automatic q
                     amount: 450,
                     currency: 'BDT',
                     merchant: 'Pathao Food',
-                    category: 'Food & Dining',
+                    category: 'Food & Drink',
                     expense_date: '2026-12-13',
                     summary: 'Dinner order via Pathao',
                   }),

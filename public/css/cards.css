@@ -632,6 +632,14 @@
   gap: 16px;
 }
 
+.insight-direct-reply {
+  padding-left: 12px;
+  border-left: 3px solid var(--pine, #0B4F46);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
 .drawer-section {
   border-top: 1px solid var(--border-hairline);
   padding-top: 10px;

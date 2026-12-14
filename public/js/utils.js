@@ -70,7 +70,7 @@
   }
 
   const CATEGORY_DEFS = {
-    'Food & Dining': {
+    'Food & Drink': {
       sq: 'sq-mint',
       tag: 't-mint',
       wave: 'rgba(13, 148, 136, 0.05)',
@@ -190,6 +190,7 @@
       return CATEGORY_DEFS[category];
     }
     const lower = String(category || '').toLowerCase();
+    if (lower === 'food & dining' || lower.includes('food & drink')) return CATEGORY_DEFS['Food & Drink'];
     if (lower.includes('art')) return CATEGORY_DEFS['Art & Art Supplies'];
     return CATEGORY_DEFS.Other;
   }
@@ -772,6 +773,17 @@
     cancelBtn.focus();
   }
 
+  function renderAvatar(node, user, fallback = 'S') {
+    if (!node) return;
+    if (user && typeof user.avatar_url === 'string' && user.avatar_url.startsWith('data:image/')) {
+      const img = el('img', { src: user.avatar_url, alt: '', className: 'avatar-img' });
+      node.replaceChildren(img);
+      return;
+    }
+    const label = String(user?.name || fallback || 'S').trim();
+    node.replaceChildren(document.createTextNode(label.charAt(0).toUpperCase() || 'S'));
+  }
+
   function cloneTemplate(templateId) {
     const tpl = document.getElementById(templateId);
     if (!tpl || !tpl.content || !tpl.content.firstElementChild) {
@@ -781,7 +793,7 @@
   }
 
   const EXPENSE_CATEGORIES = [
-    'Food & Dining',
+    'Food & Drink',
     'Coffee & Snacks',
     'Groceries',
     'Transport',
@@ -814,6 +826,7 @@
     makeIcon,
     makeField,
     setFormError,
+    renderAvatar,
     getCategoryMeta,
     makeCategoryIcon,
     waveOverlay,

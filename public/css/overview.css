@@ -22,7 +22,8 @@
   border-radius: 26px;
   padding: 24px 26px;
   color: #FFFFFF;
-  background: linear-gradient(145deg, #0D5E53 0%, #073932 55%, #042521 100%);
+  background: linear-gradient(142deg, #0D6458 0%, #073D35 55%, #042521 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 20px 42px rgba(5, 42, 36, 0.24);
   display: flex;
   flex-direction: column;
@@ -31,7 +32,18 @@
   min-height: 238px;
 }
 
-.allowance-card > *:not(.allowance-art) { position: relative; z-index: 1; }
+.allowance-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 86% 16%, rgba(167, 243, 208, 0.20) 0%, transparent 46%),
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 14px 14px;
+}
+
+.allowance-card > *:not(.allowance-art):not(.tile-wave) { position: relative; z-index: 1; }
 
 .allowance-art {
   position: absolute;

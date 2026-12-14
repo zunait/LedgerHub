@@ -19,7 +19,7 @@
    - `public/` (`index.html`, `css/styles.css`, `js/api.js`, `js/app.js`) — Working Login / Create Account tabs, error banner, session persistence on reload, and Log Out button.
    - `tests/auth.test.js` — End-to-end HTTP + cookie + SQLite auth lifecycle tests.
 3. **Debt Simplification Core**
-   - `services/simplifyDebts.js` + `services/simplifyDebts.test.js` — Pure greedy min-cash-flow transfer solver using integer cents.
+   - `services/simplifyDebts.js` + `tests/simplifyDebts.test.js` — Pure greedy min-cash-flow transfer solver using integer cents.
 
 ---
 

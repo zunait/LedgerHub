@@ -24,12 +24,17 @@ const { attachVoiceRelay } = require('./services/voiceLiveRelay');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const APP_BUILD_ID = '20261214-v52';
 
 app.set('trust proxy', 1);
 initDb();
 
 app.use(observabilityMiddleware);
 app.use(securityHeaders);
+app.use((req, res, next) => {
+  res.setHeader('X-LedgerHub-Build', APP_BUILD_ID);
+  next();
+});
 app.use(express.json({ limit: '3mb' }));
 app.use(
   express.static(path.join(__dirname, 'public'), {

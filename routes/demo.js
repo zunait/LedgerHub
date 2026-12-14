@@ -47,12 +47,12 @@ router.post('/seed', (req, res) => {
       `INSERT INTO personal_expenses (user_id, amount_cents, currency, fx_rate_micros, category, note, expense_date)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
-    insExp.run(req.user.id, 18500, currency, fxMicros, 'Food & Dining', 'Hall Mess Lunch', `${month}-09`);
+    insExp.run(req.user.id, 18500, currency, fxMicros, 'Food & Drink', 'Hall Mess Lunch', `${month}-09`);
     insExp.run(req.user.id, 32000, currency, fxMicros, 'Coffee & Snacks', 'Lab Team Coffee', `${month}-09`);
     insExp.run(req.user.id, 50000, currency, fxMicros, 'Transport', 'Campus Bus Pass', `${month}-08`);
     insExp.run(req.user.id, 65000, currency, fxMicros, 'Textbooks & Study', 'Algorithms Textbook', `${month}-07`);
     insExp.run(req.user.id, 110000, currency, fxMicros, 'Groceries', 'Weekly groceries', `${month}-04`);
-    insExp.run(req.user.id, 95000, currency, fxMicros, 'Food & Dining', 'Mess meals last month', `${prevMonth}-18`);
+    insExp.run(req.user.id, 95000, currency, fxMicros, 'Food & Drink', 'Mess meals last month', `${prevMonth}-18`);
     insExp.run(req.user.id, 42000, currency, fxMicros, 'Transport', 'Bus fare last month', `${prevMonth}-11`);
 
     const goalRes = db

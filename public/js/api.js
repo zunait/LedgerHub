@@ -63,6 +63,19 @@
     delete fetchOptions.idempotencyKey;
 
     const response = await fetch(path, fetchOptions);
+    const serverBuild = response.headers?.get?.('x-ledgerhub-build');
+    const clientBuild = document.querySelector('meta[name="lh-build"]')?.getAttribute('content');
+    if (
+      method === 'GET' &&
+      serverBuild &&
+      clientBuild &&
+      serverBuild !== clientBuild &&
+      sessionStorage.getItem('lh_build_reloaded') !== serverBuild
+    ) {
+      sessionStorage.setItem('lh_build_reloaded', serverBuild);
+      window.location.reload();
+      return new Promise(() => {});
+    }
     const data = await response.json().catch(() => ({}));
 
     if (data && typeof data.csrfToken === 'string') {
@@ -111,6 +124,11 @@
         csrfToken = null;
       }
     },
+    updateProfile: (payload) =>
+      apiRequest('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
     updateCurrency: (currency) =>
       apiRequest('/api/auth/currency', {
         method: 'PATCH',
