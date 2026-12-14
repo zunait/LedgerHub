@@ -19,6 +19,8 @@ const notificationRoutes = require('./routes/notifications');
 const demoRoutes = require('./routes/demo');
 const auditRoutes = require('./routes/audit');
 const gmailRoutes = require('./routes/gmail');
+const voiceRoutes = require('./routes/voice');
+const { attachVoiceRelay } = require('./services/voiceLiveRelay');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -28,7 +30,7 @@ initDb();
 
 app.use(observabilityMiddleware);
 app.use(securityHeaders);
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({ limit: '3mb' }));
 app.use(
   express.static(path.join(__dirname, 'public'), {
     setHeaders(res) {
@@ -77,6 +79,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/demo', demoRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/gmail', gmailRoutes);
+app.use('/api/voice', voiceRoutes);
 
 app.use((err, req, res, next) => {
   logEvent('error', 'unhandled_error', {
@@ -87,10 +90,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error', requestId: req.requestId || null });
 });
 
+app.attachVoiceRelay = attachVoiceRelay;
+
 if (require.main === module) {
-  app.listen(PORT, () => {
+  const httpServer = app.listen(PORT, () => {
     logEvent('info', 'server_started', { port: PORT });
   });
+  attachVoiceRelay(httpServer);
 }
 
 module.exports = app;

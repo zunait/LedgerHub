@@ -375,20 +375,17 @@
 
     panel.querySelector('#gmail-sync-btn')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
-      const rawMode = document.getElementById('gmail-sync-mode')?.value || 'new';
-      const isPrev = rawMode.startsWith('previous_');
-      const daysBack = isPrev ? Number(rawMode.split('_')[1] || 30) : 7;
+      const mode = document.getElementById('gmail-sync-mode')?.value === 'this_month' ? 'this_month' : 'new';
 
       btn.disabled = true;
       btn.textContent = 'Scanning...';
       try {
         const res = await window.LedgerApi.syncGmail({
-          mode: isPrev ? 'previous' : 'new',
-          days_back: daysBack,
-          max_results: 15,
+          mode,
+          max_results: 25,
         });
         announce(
-          `Scanned ${res.scannedCount} email(s): imported ${res.importedCount} expense(s), ${res.subscriptionCount} subscription(s).`,
+          `Scanned ${res.scannedCount} email(s) for ${res.month || 'this month'}: imported ${res.importedCount} expense(s), ${res.subscriptionCount} subscription(s).`,
           res.importedCount > 0 ? 'success' : 'info'
         );
         await ctx.refreshAll();

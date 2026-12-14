@@ -65,11 +65,8 @@ router.get('/connect', (req, res) => {
 });
 
 router.post('/sync', async (req, res) => {
-  const mode = req.body?.mode === 'previous' ? 'previous' : 'new';
-  const daysBack = [7, 30, 90].includes(Number(req.body?.days_back))
-    ? Number(req.body.days_back)
-    : 30;
-  const maxResults = Math.min(25, Math.max(1, Number(req.body?.max_results) || 15));
+  const mode = req.body?.mode === 'this_month' ? 'this_month' : 'new';
+  const maxResults = Math.min(25, Math.max(1, Number(req.body?.max_results) || 25));
 
   const gemini = getGeminiConfig();
   if (!gemini.configured) {
@@ -82,8 +79,8 @@ router.post('/sync', async (req, res) => {
     const db = getDb();
     const summary = await syncUserGmail(db, req.user, {
       mode,
-      daysBack,
       maxResults,
+      currentMonthOnly: true,
       req,
     });
     return res.json(summary);

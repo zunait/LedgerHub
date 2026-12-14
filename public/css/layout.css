@@ -453,6 +453,13 @@ body:not(.is-authenticated) .main-content {
   transition-delay: 70ms;
 }
 
+.fab-speed-dial.is-open .fab-blob.blob-voice {
+  opacity: 1;
+  background: #4338CA;
+  transform: translate3d(0, -232px, 0) scale(1);
+  transition-delay: 105ms;
+}
+
 .fab-actions {
   position: absolute;
   inset: 0;
@@ -496,6 +503,11 @@ body:not(.is-authenticated) .main-content {
   transition-delay: 70ms;
 }
 
+.fab-speed-dial.is-open .fab-action[data-qa="voice"] {
+  transform: translate3d(0, -232px, 0) scale(1);
+  transition-delay: 105ms;
+}
+
 .fab-pill-label {
   padding: 6px 12px;
   border-radius: 999px;
@@ -525,6 +537,7 @@ body:not(.is-authenticated) .main-content {
 .fab-orb.orb-pine  { background: linear-gradient(140deg, #0D9488 0%, #0B4F46 100%); }
 .fab-orb.orb-amber { background: linear-gradient(140deg, #F59E0B 0%, #B45309 100%); }
 .fab-orb.orb-berry { background: linear-gradient(140deg, #F43F5E 0%, #9F1239 100%); }
+.fab-orb.orb-indigo { background: linear-gradient(140deg, #4F46E5 0%, #312E81 100%); }
 
 .fab-circle {
   position: relative;
@@ -586,7 +599,8 @@ body:not(.is-authenticated) .main-content {
 }
 
 @media (min-width: 860px) {
-  .fab-speed-dial, .fab-circle, .mobile-pill-dock, .mobile-dock-fade { display: none; }
+  .mobile-pill-dock, .mobile-dock-fade { display: none; }
+  .fab-speed-dial { right: 28px; bottom: 28px; }
 }
 
 .dock-tab {

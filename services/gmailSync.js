@@ -1,6 +1,6 @@
 const { withTransaction } = require('../db/database');
 const { isValidDate } = require('./validators');
-const { getDateInTimeZone } = require('./time');
+const { getDateInTimeZone, getMonthInTimeZone } = require('./time');
 const {
   normalizeCurrency,
   getFxMicrosForCurrency,
@@ -201,12 +201,85 @@ async function prefilterWithDecisionOne(email, cfg, fetchImpl) {
     });
     if (!res.ok) return null;
     const data = await res.json().catch(() => null);
-    const ans = data?.results?.is_expense_or_subscription ?? data?.decisions?.is_expense_or_subscription;
-    if (!ans || typeof ans.probability !== 'number') return null;
-    return ans.probability >= 0.4;
+    const ans =
+      data?.answers?.is_expense_or_subscription ??
+      data?.results?.is_expense_or_subscription ??
+      data?.decisions?.is_expense_or_subscription;
+    const prob = typeof ans?.noul === 'number' ? ans.noul : ans?.probability;
+    if (typeof prob !== 'number') return null;
+    return prob >= 0.4;
   } catch {
     return null;
   }
+}
+
+async function callGeminiWithFallback({ contents, generationConfig = {}, fetchFn = fetch }) {
+  const cfg = getGeminiConfig();
+  if (!cfg.configured) {
+    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  }
+
+  const candidateModels = [];
+  const primaryCooldown = modelCooldownUntil.get(cfg.model) || 0;
+  if (Date.now() >= primaryCooldown) {
+    candidateModels.push(cfg.model);
+  }
+  if (cfg.fallbackModel && cfg.fallbackModel !== cfg.model) {
+    candidateModels.push(cfg.fallbackModel);
+  }
+  if (candidateModels.length === 0) {
+    candidateModels.push(cfg.model);
+  }
+
+  let payload = null;
+  let usedModel = candidateModels[0];
+  let lastError = null;
+
+  for (let i = 0; i < candidateModels.length; i += 1) {
+    const modelName = candidateModels[i];
+    usedModel = modelName;
+    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(modelName)}:generateContent`;
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cfg.apiKey,
+      },
+      body: JSON.stringify({
+        contents,
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 320,
+          responseMimeType: 'application/json',
+          ...generationConfig,
+        },
+      }),
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      if (isQuotaNearLimit(res) && modelName === cfg.model) {
+        modelCooldownUntil.set(cfg.model, Date.now() + COOLDOWN_MS);
+      }
+      payload = body;
+      lastError = null;
+      break;
+    }
+
+    const errMsg = body?.error?.message || `Gemini API failed (${res.status})`;
+    lastError = new Error(errMsg);
+    if (shouldSwitchModelOnResponse(res, body) && i + 1 < candidateModels.length) {
+      modelCooldownUntil.set(modelName, Date.now() + COOLDOWN_MS);
+      continue;
+    }
+    throw lastError;
+  }
+
+  if (lastError || !payload) {
+    throw lastError || new Error('Gemini API returned empty payload');
+  }
+
+  return { payload, usedModel };
 }
 
 /**
@@ -274,64 +347,10 @@ async function analyzeEmailWithGemini(email, userProfile = {}, options = {}) {
     `Body: ${email.body}`,
   ].join('\n');
 
-  const candidateModels = [];
-  const primaryCooldown = modelCooldownUntil.get(cfg.model) || 0;
-  if (Date.now() >= primaryCooldown) {
-    candidateModels.push(cfg.model);
-  }
-  if (cfg.fallbackModel && cfg.fallbackModel !== cfg.model) {
-    candidateModels.push(cfg.fallbackModel);
-  }
-  if (candidateModels.length === 0) {
-    candidateModels.push(cfg.model);
-  }
-
-  let payload = null;
-  let usedModel = candidateModels[0];
-  let lastError = null;
-
-  for (let i = 0; i < candidateModels.length; i += 1) {
-    const modelName = candidateModels[i];
-    usedModel = modelName;
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(modelName)}:generateContent`;
-    const res = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': cfg.apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 320,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
-
-    const body = await res.json().catch(() => ({}));
-    if (res.ok) {
-      if (isQuotaNearLimit(res) && modelName === cfg.model) {
-        modelCooldownUntil.set(cfg.model, Date.now() + COOLDOWN_MS);
-      }
-      payload = body;
-      lastError = null;
-      break;
-    }
-
-    const errMsg = body?.error?.message || `Gemini API failed (${res.status})`;
-    lastError = new Error(errMsg);
-    if (shouldSwitchModelOnResponse(res, body) && i + 1 < candidateModels.length) {
-      modelCooldownUntil.set(modelName, Date.now() + COOLDOWN_MS);
-      continue;
-    }
-    throw lastError;
-  }
-
-  if (lastError || !payload) {
-    throw lastError || new Error('Gemini API returned empty payload');
-  }
+  const { payload, usedModel } = await callGeminiWithFallback({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    fetchFn: fetchImpl,
+  });
 
   const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const parsed = parseGeminiJsonText(rawText);
@@ -396,23 +415,31 @@ async function getValidGmailAccessToken(db, userId) {
   return { conn, accessToken: refreshed.access_token };
 }
 
-async function fetchGmailMessages({ accessToken, mode = 'new', daysBack = 30, lastSyncedAt = null, maxResults = 15 }) {
-  const safeDays = Math.min(90, Math.max(1, Number(daysBack) || 30));
-  const safeMax = Math.min(25, Math.max(1, Number(maxResults) || 15));
+function getCurrentMonthStartUnix(timeZone = 'UTC', now = new Date()) {
+  const ym = getMonthInTimeZone(timeZone, now);
+  const [y, m] = ym.split('-').map(Number);
+  // Start 1 day before UTC month start so Gmail's coarse `after:` never misses timezone boundary mail
+  return Math.floor(Date.UTC(y, m - 1, 1) / 1000) - 86400;
+}
 
-  let query = '-in:spam -in:trash';
+async function fetchGmailMessages({
+  accessToken,
+  mode = 'new',
+  timeZone = 'UTC',
+  lastSyncedAt = null,
+  maxResults = 25,
+}) {
+  const safeMax = Math.min(25, Math.max(1, Number(maxResults) || 25));
+  const monthStartUnix = getCurrentMonthStartUnix(timeZone);
+
+  let afterUnix = monthStartUnix;
   if (mode === 'new' && lastSyncedAt) {
     const unixSec = Math.floor(new Date(lastSyncedAt).getTime() / 1000);
-    if (Number.isFinite(unixSec) && unixSec > 0) {
-      query = `after:${Math.max(0, unixSec - 300)} ${query}`;
-    } else {
-      query = `newer_than:7d ${query}`;
+    if (Number.isFinite(unixSec) && unixSec > monthStartUnix) {
+      afterUnix = Math.max(monthStartUnix, unixSec - 300);
     }
-  } else if (mode === 'new') {
-    query = `newer_than:7d ${query}`;
-  } else {
-    query = `newer_than:${safeDays}d ${query}`;
   }
+  const query = `after:${Math.max(0, afterUnix)} -in:spam -in:trash`;
 
   const listUrl = `${GMAIL_API_BASE}/messages?maxResults=${safeMax}&q=${encodeURIComponent(query)}`;
   const listRes = await fetch(listUrl, {
@@ -451,6 +478,9 @@ async function syncUserGmail(db, user, options = {}) {
     throw err;
   }
 
+  const currentMonth = options.targetMonth || getMonthInTimeZone(user.timezone || 'UTC');
+  const currentMonthOnly = options.currentMonthOnly !== false;
+
   let emails = Array.isArray(options.emails) ? options.emails : null;
   if (!emails) {
     const tokenInfo = await getValidGmailAccessToken(db, user.id);
@@ -462,14 +492,15 @@ async function syncUserGmail(db, user, options = {}) {
     emails = await fetchGmailMessages({
       accessToken: tokenInfo.accessToken,
       mode: options.mode || 'new',
-      daysBack: options.daysBack || 30,
+      timeZone: user.timezone || 'UTC',
       lastSyncedAt: conn.last_synced_at,
-      maxResults: options.maxResults || 15,
+      maxResults: options.maxResults || 25,
     });
   }
 
   let scannedCount = 0;
   let skippedExisting = 0;
+  let skippedOutOfMonth = 0;
   let importedCount = 0;
   let subscriptionCount = 0;
   let ignoredCount = 0;
@@ -479,6 +510,14 @@ async function syncUserGmail(db, user, options = {}) {
   for (const email of emails) {
     const msgId = String(email.id || '').trim();
     if (!msgId) continue;
+
+    if (currentMonthOnly && email.receivedAt) {
+      const emailMonth = getDateInTimeZone(user.timezone || 'UTC', new Date(email.receivedAt)).slice(0, 7);
+      if (emailMonth !== currentMonth) {
+        skippedOutOfMonth += 1;
+        continue;
+      }
+    }
 
     const already = db
       .prepare('SELECT id FROM gmail_synced_emails WHERE user_id = ? AND gmail_message_id = ?')
@@ -575,10 +614,9 @@ async function syncUserGmail(db, user, options = {}) {
 
         if (existingRec) {
           recurringId = existingRec.id;
-          db.prepare('UPDATE recurring_expenses SET last_logged_month = ? WHERE id = ?').run(
-            loggedMonth,
-            recurringId
-          );
+          db.prepare(
+            "UPDATE recurring_expenses SET last_logged_month = MAX(COALESCE(last_logged_month, ''), ?) WHERE id = ?"
+          ).run(loggedMonth, recurringId);
         } else {
           const recRes = db
             .prepare(
@@ -645,8 +683,10 @@ async function syncUserGmail(db, user, options = {}) {
   );
 
   return {
+    month: currentMonth,
     scannedCount,
     skippedExisting,
+    skippedOutOfMonth,
     importedCount,
     subscriptionCount,
     ignoredCount,
@@ -658,7 +698,11 @@ async function syncUserGmail(db, user, options = {}) {
 module.exports = {
   ALLOWED_CATEGORIES,
   getGeminiConfig,
+  getCurrentMonthStartUnix,
   resetModelCooldowns,
+  normalizeCategory,
+  parseGeminiJsonText,
+  callGeminiWithFallback,
   parseGmailMessage,
   analyzeEmailWithGemini,
   syncUserGmail,

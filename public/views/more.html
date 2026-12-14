@@ -68,7 +68,7 @@
 
   <div id="gmail-disconnected-box" class="form-stack" style="gap: 10px;">
     <p class="muted" style="margin: 0; font-size: 0.8125rem;">
-      Grant explicit read-only Gmail permission to scan new or previous emails for payment receipts and recurring subscriptions automatically.
+      Grant explicit read-only Gmail permission to scan this month's emails for payment receipts and recurring subscriptions automatically.
     </p>
     <div class="row-actions">
       <a id="gmail-connect-btn" href="/api/gmail/connect" class="btn btn-primary btn-sm">Connect Gmail (Read-Only)</a>
@@ -86,12 +86,10 @@
 
     <div class="grid-2" style="align-items: end;">
       <div class="field">
-        <label for="gmail-sync-mode">Scan Range</label>
+        <label for="gmail-sync-mode">Scan Scope</label>
         <select id="gmail-sync-mode" class="currency-select">
-          <option value="new">New emails since last sync</option>
-          <option value="previous_7">Previous emails (Last 7 days)</option>
-          <option value="previous_30">Previous emails (Last 30 days)</option>
-          <option value="previous_90">Previous emails (Last 90 days)</option>
+          <option value="new">This month (new emails)</option>
+          <option value="this_month">This month (all unseen)</option>
         </select>
       </div>
       <div class="row-actions">

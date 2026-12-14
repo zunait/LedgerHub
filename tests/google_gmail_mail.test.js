@@ -116,6 +116,17 @@ test('Gmail sync imports receipts + subscriptions via Gemini without duplicates 
         body: { data: Buffer.from('Use OTP 492811 to log in. Do not share.').toString('base64url') },
       },
     }),
+    parseGmailMessage({
+      id: 'msg-old-month',
+      internalDate: String(Date.parse('2026-11-28T10:00:00Z')),
+      payload: {
+        headers: [
+          { name: 'Subject', value: 'Old November receipt' },
+          { name: 'From', value: 'billing@old.com' },
+        ],
+        body: { data: Buffer.from('Paid $10 in November').toString('base64url') },
+      },
+    }),
   ];
 
   const mockClassifier = async (email) => {
@@ -145,20 +156,25 @@ test('Gmail sync imports receipts + subscriptions via Gemini without duplicates 
 
   const firstRun = await syncUserGmail(db, user, {
     emails: sampleEmails,
+    targetMonth: '2026-12',
     classifyEmail: mockClassifier,
   });
+  assert.equal(firstRun.month, '2026-12');
   assert.equal(firstRun.scannedCount, 2);
+  assert.equal(firstRun.skippedOutOfMonth, 1);
   assert.equal(firstRun.importedCount, 1);
   assert.equal(firstRun.subscriptionCount, 1);
   assert.equal(firstRun.ignoredCount, 1);
 
-  // Second run skips both existing message IDs (idempotent)
+  // Second run skips both existing message IDs (idempotent) + ignores old month
   const secondRun = await syncUserGmail(db, user, {
     emails: sampleEmails,
+    targetMonth: '2026-12',
     classifyEmail: mockClassifier,
   });
   assert.equal(secondRun.scannedCount, 0);
   assert.equal(secondRun.skippedExisting, 2);
+  assert.equal(secondRun.skippedOutOfMonth, 1);
 
   // Status API returns recent synced entries & undo voids expense
   const statusRes = await fetch(`${baseUrl}/api/gmail/status`, {
@@ -196,8 +212,8 @@ test('Gemini Decision 1 prefilter + 3.5 Flash-Lite -> 3.1 Flash-Lite automatic q
         status: 200,
         headers: new Headers(),
         json: async () => ({
-          results: {
-            is_expense_or_subscription: { probability: 0.92 },
+          answers: {
+            is_expense_or_subscription: { noul: 0.92, confidence: 0.92, type: 'noul' },
           },
         }),
       };
@@ -266,7 +282,9 @@ test('Gemini Decision 1 prefilter + 3.5 Flash-Lite -> 3.1 Flash-Lite automatic q
         status: 200,
         headers: new Headers(),
         json: async () => ({
-          results: { is_expense_or_subscription: { probability: 0.08 } },
+          answers: {
+            is_expense_or_subscription: { noul: 0.08, confidence: 0.92, type: 'noul' },
+          },
         }),
       };
     }

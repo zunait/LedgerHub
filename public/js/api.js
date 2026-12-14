@@ -366,6 +366,23 @@
         body: JSON.stringify({ alert_keys: alertKeys }),
       }),
 
+    // Voice Copilot
+    getVoiceContext: () => apiRequest('/api/voice/context'),
+    sendVoiceLiveAudio: (sessionId, payload) =>
+      apiRequest(`/api/voice/live/${encodeURIComponent(sessionId)}/audio`, {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }),
+    endVoiceLive: (sessionId) =>
+      apiRequest(`/api/voice/live/${encodeURIComponent(sessionId)}/end`, {
+        method: 'POST',
+      }),
+    parseVoiceCommand: (payload) =>
+      apiRequest('/api/voice/parse', {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }),
+
     // Gmail AI Auto-Sync
     getGmailStatus: () => apiRequest('/api/gmail/status'),
     syncGmail: (payload) =>

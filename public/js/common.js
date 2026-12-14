@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function fetchViewHtml(viewName) {
     if (!htmlCache.has(viewName)) {
-      const promise = fetch(`/views/${viewName}.html?v=20261213-v33`, { credentials: 'same-origin' })
+      const promise = fetch(`/views/${viewName}.html?v=20261214-v35`, { credentials: 'same-origin' })
         .then((res) => {
           if (!res.ok) throw new Error(`Unable to load ${viewName} view`);
           return res.text();
@@ -525,6 +525,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!ctx.user) return;
       const mode = btn.dataset.qa || 'expense';
       setFabOpen(false);
+      if (mode === 'voice') {
+        window.LedgerVoice?.open(ctx);
+        return;
+      }
       window.LedgerQuickAdd?.open(mode, ctx);
     });
   });

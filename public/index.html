@@ -10,22 +10,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
   <link rel="stylesheet" href="/css/base.css?v=20261213-v26" />
-  <link rel="stylesheet" href="/css/layout.css?v=20261213-v26" />
-  <link rel="stylesheet" href="/css/cards.css?v=20261213-v26" />
-  <link rel="stylesheet" href="/css/overview.css?v=20261213-v26" />
-  <link rel="stylesheet" href="/css/modals.css?v=20261213-v26" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261214-v36" />
+  <link rel="stylesheet" href="/css/cards.css?v=20261214-v36" />
+  <link rel="stylesheet" href="/css/overview.css?v=20261214-v36" />
+  <link rel="stylesheet" href="/css/modals.css?v=20261214-v42" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <script src="/js/utils.js?v=20261213-v29" defer></script>
-  <script src="/js/api.js?v=20261213-v33" defer></script>
+  <script src="/js/api.js?v=20261214-v37" defer></script>
   <script src="/js/qrSvg.js?v=20261213-v26" defer></script>
   <script src="/js/modals/quickAdd.js?v=20261213-v26" defer></script>
+  <script src="/js/modals/voiceCopilot.js?v=20261214-v42" defer></script>
   <script src="/js/overview.js?v=20261213-v34" defer></script>
   <script src="/js/personalCharts.js?v=20261213-v26" defer></script>
   <script src="/js/personal.js?v=20261213-v26" defer></script>
   <script src="/js/groups.js?v=20261213-v34" defer></script>
   <script src="/js/loans.js?v=20261213-v34" defer></script>
-  <script src="/js/more.js?v=20261213-v33" defer></script>
-  <script src="/js/common.js?v=20261213-v34" defer></script>
+  <script src="/js/more.js?v=20261214-v35" defer></script>
+  <script src="/js/common.js?v=20261214-v36" defer></script>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -181,12 +182,17 @@
     <div id="fab-speed-dial" class="fab-speed-dial" aria-label="Quick actions">
       <div id="fab-backdrop" class="fab-backdrop" aria-hidden="true"></div>
       <div class="fab-gooey-bg" aria-hidden="true">
+        <span class="fab-blob blob-voice"></span>
         <span class="fab-blob blob-goal"></span>
         <span class="fab-blob blob-iou"></span>
         <span class="fab-blob blob-exp"></span>
         <span class="fab-blob blob-main"></span>
       </div>
       <div id="fab-actions" class="fab-actions" role="menu" aria-hidden="true">
+        <button type="button" class="fab-action" data-qa="voice" role="menuitem" tabindex="-1">
+          <span class="fab-pill-label">Voice</span>
+          <span class="fab-orb orb-indigo"><span class="material-symbols-outlined" aria-hidden="true">mic</span></span>
+        </button>
         <button type="button" class="fab-action" data-qa="goal" role="menuitem" tabindex="-1">
           <span class="fab-pill-label">Goal</span>
           <span class="fab-orb orb-berry"><span class="material-symbols-outlined" aria-hidden="true">savings</span></span>
